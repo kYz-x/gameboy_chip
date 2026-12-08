@@ -1,2 +1,2 @@
 # gameboy_chip
-Implementation of a Game Boy in Verilog (for learning and hobby purposes)
+Implementation of a Game Boy in SystemVerilog (for learning and hobby purposes)
