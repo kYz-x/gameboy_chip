@@ -35,13 +35,14 @@ module gb_alu_tb;
 
         @(negedge clk);
         rst_n = 1'b1;
-        a = 'd3;
-        b = 'd5;
+        a = 'hFF;
+        b = 'd1;
         op = '0;
 
         @(posedge clk);
         #1;
         $display("res = %d", res);
+        $display("flags_out = %d", flags_out);
 
         @(negedge clk);
         a = 'd6;
@@ -49,6 +50,7 @@ module gb_alu_tb;
         @(posedge clk);
         #1;
         $display("res = %d", res);
+        $display("flags_out = %d", flags_out);
 
         $display("PASS: reset and data checks passed");
         $finish;

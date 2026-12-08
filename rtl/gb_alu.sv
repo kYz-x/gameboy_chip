@@ -18,17 +18,18 @@ module gb_alu
     logic z_out, n_out, h_out, c_out;
 
     assign {z_in, n_in, h_in, c_in} = flags_in;
-    assign {z_out, n_out, h_out, c_out} = '0;
     assign flags_out = {z_out, n_out, h_out, c_out};
 
     always_comb begin
+        logic [4:0] half_sum;
+
         case (op)
-            ALU_ADD: result = a + b; // Addition
-            ALU_SUB: result = a - b; // Subtraction
-            ALU_AND: result = a & b; // Bitwise AND
-            ALU_OR:  result = a | b; // Bitwise OR
-            ALU_XOR: result = a ^ b; // Bitwise XOR
-            default: result = '0; // Default case
+            ALU_ADD: begin                // Addition
+                {c_out, result} = {1'b0, a} + {1'b0, b} + {8'b0,c_in};
+                half_sum = {1'b0, a[3:0]} + {1'b0, b[3:0]} + {4'b0, c_in};
+                {z_out, n_out, h_out} = {result == 8'b0, 1'b0, half_sum[4]};
+            end
+            default: {c_out, z_out, n_out, h_out, result} = '0;    // Default case
         endcase
     end
 endmodule
