@@ -1,10 +1,10 @@
 BUILD     := build
-DUT_NAME  := gameboy_chip
+DUT_NAME  := gb_alu
 TB_NAME   := $(DUT_NAME)_tb
-RTL_FILES := rtl/$(DUT_NAME).sv
+RTL_FILES := rtl/$(DUT_NAME)_pkg.sv rtl/$(DUT_NAME).sv
 TB_FILE   := tb/$(TB_NAME).sv
 EXEC      := $(BUILD)/tb/$(TB_NAME)
-FLAGS     := --binary --trace -j 0 -Wall
+FLAGS     := --binary --trace -j 0 -Wall -Wno-UNUSED
 
 all : $(EXEC)
 
