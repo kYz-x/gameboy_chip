@@ -1,6 +1,6 @@
 module gb_alu_tb;
 
-    logic clk = 1'b0;
+    logic clk;
     logic rst_n;
     logic [7:0] a, b, res;
     logic [4:0] op;
@@ -23,7 +23,8 @@ module gb_alu_tb;
     always #5 clk <= ~clk;
 
     initial begin
-        rst_n = 1'b0;
+        rst_n = 1'b0; 
+        clk = 1'b0;
         a = '0;
         b = '0;
         op = '0;

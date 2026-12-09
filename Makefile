@@ -5,7 +5,8 @@ TB_NAME   := $(DUT_NAME)_tb
 RTL_FILES := rtl/$(DUT_NAME)_pkg.sv rtl/$(DUT_NAME).sv
 TB_FILE   := tb/$(TB_NAME).sv
 EXEC      := $(BUILD)/tb/$(TB_NAME)
-FLAGS     := --binary --trace -j 0 --Wall --Wno-fatal
+#FLAGS     := --binary --trace -j 0 --Wall --Wno-fatal --Wno-UNUSED 
+FLAGS     := --binary --trace -j 0 --Wall --Wno-UNUSED 
 
 all : $(EXEC)
 
@@ -14,7 +15,7 @@ $(EXEC): $(RTL_FILES) $(TB_FILE)
 	verilator $(FLAGS) -Mdir $(BUILD)/tb -o $(TB_NAME) $(TB_FILE) $(RTL_FILES)
 
 lint:
-	verilator --lint-only -Wall -Wno-UNUSED --top-module $(DUT_NAME) $(RTL_FILES)
+	verilator --lint-only -Wall --top-module $(DUT_NAME) $(RTL_FILES)
 
 schematic:
 	mkdir -p $(BUILD)/netlist
@@ -33,7 +34,7 @@ synth:
 	#xdot $(BUILD)/netlist/$(DUT_NAME)_netlist_yos.dot
 
 clean: 
-	rm -rf $(BUILD)/*
+	rm -rf $(BUILD)/tb $(BUILD)/netlist
 
 run: $(EXEC)
 	$(EXEC)
