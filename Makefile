@@ -5,14 +5,38 @@ TB_NAME   := $(DUT_NAME)_tb
 RTL_FILES := rtl/$(DUT_NAME)_pkg.sv rtl/$(DUT_NAME).sv
 TB_FILE   := tb/$(TB_NAME).sv
 EXEC      := $(BUILD)/tb/$(TB_NAME)
+VEC       := $(BUILD)/vectors/$(DUT_NAME)_vectors.txt
+VEC_TB    := $(BUILD)/vec_tb/$(DUT_NAME)_vec_tb
 #FLAGS     := --binary --trace -j 0 --Wall --Wno-fatal --Wno-UNUSED 
 FLAGS     := --binary --trace -j 0 --Wall --Wno-UNUSED 
+
+.PHONY: all lint model-check vectors test-alu test schematic synth clean run
 
 all : $(EXEC)
 
 $(EXEC): $(RTL_FILES) $(TB_FILE)
 	mkdir -p $(BUILD)/tb
 	verilator $(FLAGS) -Mdir $(BUILD)/tb -o $(TB_NAME) $(TB_FILE) $(RTL_FILES)
+
+# --- Vector regression against the Python reference model (model/) ---
+model-check:
+	python3 model/$(DUT_NAME)_model.py
+
+$(VEC): model/$(DUT_NAME)_model.py model/gen_$(DUT_NAME)_vectors.py rtl/$(DUT_NAME)_pkg.sv
+	mkdir -p $(dir $@)
+	python3 model/gen_$(DUT_NAME)_vectors.py $@
+
+vectors: $(VEC)
+
+$(VEC_TB): $(RTL_FILES) tb/$(DUT_NAME)_vec_tb.cpp
+	mkdir -p $(BUILD)/vec_tb
+	verilator --cc --exe --build -j 0 -Wall --top-module $(DUT_NAME) \
+	    -Mdir $(BUILD)/vec_tb -o $(DUT_NAME)_vec_tb $(RTL_FILES) $(CURDIR)/tb/$(DUT_NAME)_vec_tb.cpp
+
+test-alu: $(VEC_TB) $(VEC)
+	$(VEC_TB) $(VEC)
+
+test: model-check lint test-alu
 
 lint:
 	verilator --lint-only -Wall --top-module $(DUT_NAME) $(RTL_FILES)
@@ -34,7 +58,7 @@ synth:
 	#xdot $(BUILD)/netlist/$(DUT_NAME)_netlist_yos.dot
 
 clean: 
-	rm -rf $(BUILD)/tb $(BUILD)/netlist
+	rm -rf $(BUILD)/tb $(BUILD)/netlist $(BUILD)/vec_tb $(BUILD)/vectors
 
 run: $(EXEC)
 	$(EXEC)

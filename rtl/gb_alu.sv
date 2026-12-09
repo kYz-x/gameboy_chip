@@ -17,13 +17,13 @@ module gb_alu
     logic z_out, n_out, h_out, c_out;
     logic h_carry, c_carry, cin, sub, left;
     logic [3:0] hi, lo;
-    logic [7:0] ajd;
+    logic [7:0] adj;
 
     assign {z_in, n_in, h_in, c_in} = flags_in;
     assign flags_out = {z_out, n_out, h_out, c_out};
 
     always_comb begin
-        {hi, lo, h_carry, c_carry, cin, sub, left} = '0;
+        {hi, lo, h_carry, c_carry, cin, sub, left, adj} = '0;
 
         case (op)
 
@@ -122,13 +122,13 @@ module gb_alu
                 c_carry = c_in;
 
                 if (n_in) begin                                                                         // Algorithm, don't ask me why
-                    ajd = (h_in ? 8'd6 : 0) + (c_in ? 8'h60 : 0);
-                    result = a - ajd;
+                    adj = (h_in ? 8'd6 : 0) + (c_in ? 8'h60 : 0);
+                    result = a - adj;
                 end else begin
                     c_carry = c_in || (a > 8'h99);
-                    ajd = (h_in || (a[3:0] > 4'd9) ? 8'd6    : 0) +
+                    adj = (h_in || (a[3:0] > 4'd9) ? 8'd6    : 0) +
                           (c_carry ? 8'h60 : 0);
-                    result = a + ajd;
+                    result = a + adj;
                 end
 
                 {z_out, n_out, h_out, c_out} = {result == 8'b0, n_in, 1'b0, c_carry};
