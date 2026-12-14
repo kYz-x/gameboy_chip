@@ -2,7 +2,8 @@ BUILD     := build
 NETLIST   := $(BUILD)/netlist
 DUT_NAME  := gb_alu
 TB_NAME   := $(DUT_NAME)_tb
-RTL_FILES := rtl/$(DUT_NAME)_pkg.sv rtl/$(DUT_NAME).sv
+RTL_DIR   := rtl/gb_cpu
+RTL_FILES := $(RTL_DIR)/$(DUT_NAME)_pkg.sv $(RTL_DIR)/$(DUT_NAME).sv
 TB_FILE   := tb/$(TB_NAME).sv
 EXEC      := $(BUILD)/tb/$(TB_NAME)
 VEC       := $(BUILD)/vectors/$(DUT_NAME)_vectors.txt
@@ -22,7 +23,7 @@ $(EXEC): $(RTL_FILES) $(TB_FILE)
 model-check:
 	python3 model/$(DUT_NAME)_model.py
 
-$(VEC): model/$(DUT_NAME)_model.py model/gen_$(DUT_NAME)_vectors.py rtl/$(DUT_NAME)_pkg.sv
+$(VEC): model/$(DUT_NAME)_model.py model/gen_$(DUT_NAME)_vectors.py $(RTL_DIR)/$(DUT_NAME)_pkg.sv
 	mkdir -p $(dir $@)
 	python3 model/gen_$(DUT_NAME)_vectors.py $@
 

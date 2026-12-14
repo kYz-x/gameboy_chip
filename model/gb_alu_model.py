@@ -1,14 +1,14 @@
 """Reference (golden) model of the SM83 8-bit ALU.
 
 Flags are packed as {Z, N, H, C} = bits 3..0, same as the RTL.
-Op codes are read from rtl/gb_alu_pkg.sv, so the numbering always
+Op codes are read from rtl/gb_cpu/gb_alu_pkg.sv, so the numbering always
 matches the RTL package.
 """
 import os
 import re
 
 _PKG = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                    "..", "rtl", "gb_alu_pkg.sv")
+                    "..", "rtl", "gb_cpu", "gb_alu_pkg.sv")
 
 
 def _load_ops(path=_PKG):
