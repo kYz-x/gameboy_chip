@@ -2,7 +2,6 @@
 module gb_reg_file 
     import gb_cpu_pkg::*;
 (
-
     /* Clock & Reset */
     input logic clk,
     input logic rst_n,
@@ -30,9 +29,9 @@ module gb_reg_file
     output logic e_sign,
     output logic carry
 );
+
     reg_file_t rf;
     logic [7:0] spl, sph, pcl, pch;
-    logic [15:0] sp, pc;
 
     assign spl = rf.sp[7:0];
     assign sph = rf.sp[15:8];
@@ -44,8 +43,8 @@ module gb_reg_file
     assign flags_out = rf.f[3:0];          // To ALU
     assign flags     = rf.f[3:0];          // To Controller
     assign ir        = rf.ir;
-    assign carry     = rf.f[4];
-    assign e_sign    = '1;
+    assign carry     = flags_in[0];
+    assign e_sign    = '1;                 // placeholder
     assign bo.rw     = cs.bus_rw;
 
     /* Register File */ 
@@ -53,8 +52,7 @@ module gb_reg_file
         if (!rst_n) begin
             rf <= '0;
         end else begin
-
-            /* 8-bit Register <== ALU Result */
+            /* 8-bit Register <== ALU Result (Priority 5) */
             unique case (cs.wr_reg_sel) 
                 WR_B: rf.b <= res;
                 WR_C: rf.c <= res;
@@ -68,9 +66,9 @@ module gb_reg_file
                 WR_NONE: ;
                 default: assert(0) else $error("illegal wr_reg_sel: %0d", cs.wr_reg_sel); 
             endcase
-            rf.f <= {4'b0, flags_in & cs.flags_mask};
+            rf.f <= {4'b0, (rf.f[3:0] & ~cs.flags_mask) | (flags_in & cs.flags_mask)};       // set flags only if mask is set
 
-            /* 16-bit Register <== WZ */
+            /* 16-bit Register <== WZ (Priority 4) */
             unique case (cs.wr_r16_sel) 
                 R16_SP: rf.sp <= {rf.w,rf.z};
                 R16_BC: begin rf.b <= rf.w; rf.c <= rf.z; end
@@ -81,10 +79,35 @@ module gb_reg_file
                 R16_NONE: ;
                 default: assert(0) else $error("illegal wr_reg_sel: %0d", cs.wr_reg_sel); 
             endcase
+
+            /* Register <== IDU (Priority 3) */
+            unique case (cs.wr_idu_dst) 
+                IDU_PC: rf.pc <= idu_val;
+                IDU_SP: rf.sp <= idu_val;
+                IDU_BC: {rf.b, rf.c} <= idu_val;
+                IDU_DE: {rf.d, rf.e} <= idu_val;
+                IDU_HL: {rf.h, rf.l} <= idu_val;
+                IDU_WZ: {rf.w, rf.z} <= idu_val;
+                IDU_W:  rf.w <= idu_val[7:0];
+                IDU_NONE: ;
+                default: assert(0) else $error("illegal wr_idu_dst: %0d", cs.wr_idu_dst); 
+            endcase
+
+            /* Register <== Bus Data (Priority 2) */
+            unique case (cs.wr_bus_dst)
+                BUS_IR:   rf.ir <= bi.data;
+                BUS_Z:    rf.z  <= bi.data;
+                BUS_W:    rf.w  <= bi.data;
+                BUS_NONE: ;
+                default: assert(0) else $error("illegal wr_bus_dst: %0d", cs.wr_bus_dst); 
+            endcase
+
+            /* PC <= Vector (Priority 1) */
+            if (cs.wr_pc_addr) rf.pc <= {8'b0, cs.addr_val};
         end
     end
     
-
+    /* Data Bus */
     always_comb begin
         unique case (cs.data_sel)
             DAT_B:   bo.data = rf.b;
@@ -103,6 +126,8 @@ module gb_reg_file
         endcase
     end
 
+
+    /* Address Bus */
     always_comb begin
         unique case (cs.addr_sel)
             ADR_PC:   bo.addr = rf.pc;
