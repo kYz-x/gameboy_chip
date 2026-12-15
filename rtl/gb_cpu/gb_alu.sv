@@ -3,7 +3,7 @@
  */
     
 module gb_alu 
-    import gb_alu_pkg::*;
+    import gb_cpu_pkg::*;
 (
     input  logic [ALU_OP_WIDTH-1:0] op,         // Operation code
     input  logic [7:0] a,

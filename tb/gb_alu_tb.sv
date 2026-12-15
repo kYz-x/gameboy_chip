@@ -7,7 +7,7 @@ module gb_alu_tb;
     logic [3:0] flags_out;
 
     initial begin
-        $dumpfile("./build/tb/gb_alu_tb.vcd");
+        $dumpfile("./build/gb_alu/tb/gb_alu_tb.vcd");
         $dumpvars(0, gb_alu_tb);
     end
 

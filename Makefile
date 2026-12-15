@@ -1,9 +1,18 @@
-BUILD     := build
+# Select a module with:  make <target> DUT_NAME=gb_reg_file
+DUT_NAME  ?= gb_alu
+BUILD     := build/$(DUT_NAME)
 NETLIST   := $(BUILD)/netlist
-DUT_NAME  := gb_alu
 TB_NAME   := $(DUT_NAME)_tb
 RTL_DIR   := rtl/gb_cpu
-RTL_FILES := $(RTL_DIR)/$(DUT_NAME)_pkg.sv $(RTL_DIR)/$(DUT_NAME).sv
+
+# Per-module source list, in compile order (packages first).
+gb_alu_FILES      := gb_cpu_pkg.sv gb_alu.sv
+gb_reg_file_FILES := gb_cpu_pkg.sv gb_reg_file.sv
+
+ifeq ($(strip $($(DUT_NAME)_FILES)),)
+$(error Unknown DUT_NAME '$(DUT_NAME)': add a $(DUT_NAME)_FILES entry to the Makefile)
+endif
+RTL_FILES := $(addprefix $(RTL_DIR)/,$($(DUT_NAME)_FILES))
 TB_FILE   := tb/$(TB_NAME).sv
 EXEC      := $(BUILD)/tb/$(TB_NAME)
 VEC       := $(BUILD)/vectors/$(DUT_NAME)_vectors.txt
@@ -17,13 +26,13 @@ all : $(EXEC)
 
 $(EXEC): $(RTL_FILES) $(TB_FILE)
 	mkdir -p $(BUILD)/tb
-	verilator $(FLAGS) -Mdir $(BUILD)/tb -o $(TB_NAME) $(TB_FILE) $(RTL_FILES)
+	verilator $(FLAGS) -Mdir $(BUILD)/tb -o $(TB_NAME) $(RTL_FILES) $(TB_FILE)
 
 # --- Vector regression against the Python reference model (model/) ---
 model-check:
 	python3 model/$(DUT_NAME)_model.py
 
-$(VEC): model/$(DUT_NAME)_model.py model/gen_$(DUT_NAME)_vectors.py $(RTL_DIR)/$(DUT_NAME)_pkg.sv
+$(VEC): model/$(DUT_NAME)_model.py model/gen_$(DUT_NAME)_vectors.py $(RTL_DIR)/gb_cpu_pkg.sv
 	mkdir -p $(dir $@)
 	python3 model/gen_$(DUT_NAME)_vectors.py $@
 
@@ -59,7 +68,7 @@ synth:
 	#xdot $(BUILD)/netlist/$(DUT_NAME)_netlist_yos.dot
 
 clean: 
-	rm -rf $(BUILD)/tb $(BUILD)/netlist $(BUILD)/vec_tb $(BUILD)/vectors
+	rm -rf $(BUILD)
 
 run: $(EXEC)
 	$(EXEC)
