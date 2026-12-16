@@ -11,13 +11,13 @@ module gb_reg_file_tb
     ctrl_sig_t   cs;
     logic [7:0]  res;
     logic [3:0]  flags_in;
-    bus_in_if_t  bi;
+    bus_miso_if_t  bi;
     logic [15:0] idu_val;
 
     /* DUT outputs */
     logic [3:0]  flags, flags_out;
     logic [7:0]  ir, op1, op2;
-    bus_out_if_t bo;
+    bus_mosi_if_t bo;
     logic        e_sign, carry;
 
     initial begin
@@ -39,7 +39,7 @@ module gb_reg_file_tb
         .bi        (bi),
         .bo        (bo),
         .idu_val   (idu_val),
-        .e_sign    (e_sign),
+        .z_sign    (e_sign),
         .carry     (carry)
     );
 

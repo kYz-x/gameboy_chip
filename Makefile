@@ -2,6 +2,9 @@
 #   make test-all                    test every module that has a testbench
 #   make test DUT_NAME=gb_irq        lint and test one module
 #   make run  DUT_NAME=gb_irq        simulate one module
+ifdef DUT
+$(error Unknown variable DUT: use DUT_NAME=$(DUT))
+endif
 DUT_NAME  ?= gb_alu
 BUILD     := build/$(DUT_NAME)
 NETLIST   := $(BUILD)/netlist
