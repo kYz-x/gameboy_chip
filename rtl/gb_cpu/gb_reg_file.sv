@@ -21,12 +21,12 @@ module gb_reg_file
     output logic [7:0] op2,
 
     /* Bus Interface */
-    input  bus_in_if_t bi,
-    output bus_out_if_t  bo,
+    input  bus_miso_if_t  bi,
+    output bus_mosi_if_t  bo,
 
     /* IDU  */
     input  logic [15:0] idu_val,
-    output logic e_sign,
+    output logic z_sign,
     output logic carry
 );
 
@@ -40,11 +40,11 @@ module gb_reg_file
 
     assign op1 = opsel(cs.op1_sel, rf);
     assign op2 = opsel(cs.op2_sel, rf);
-    assign flags_out = rf.f[3:0];          // To ALU
-    assign flags     = rf.f[3:0];          // To Controller
+    assign flags_out = rf.f[7:4];          // To ALU
+    assign flags     = rf.f[7:4];          // To Controller
     assign ir        = rf.ir;
     assign carry     = flags_in[0];
-    assign e_sign    = '1;                 // placeholder
+    assign z_sign    = rf.z[7];              
     assign bo.rw     = cs.bus_rw;
 
     /* Register File */ 
@@ -66,7 +66,7 @@ module gb_reg_file
                 WR_NONE: ;
                 default: assert(0) else $error("illegal wr_reg_sel: %0d", cs.wr_reg_sel); 
             endcase
-            rf.f <= {4'b0, (rf.f[3:0] & ~cs.flags_mask) | (flags_in & cs.flags_mask)};       // set flags only if mask is set
+            rf.f <= {4'b0, (rf.f[7:4] & ~cs.flags_mask) | (flags_in & cs.flags_mask)};       // set flags only if mask is set
 
             /* 16-bit Register <== WZ (Priority 4) */
             unique case (cs.wr_r16_sel) 
@@ -77,7 +77,7 @@ module gb_reg_file
                 R16_AF: begin rf.a <= rf.w; rf.f <= rf.z; end
                 R16_PC: rf.pc <= {rf.w,rf.z};
                 R16_NONE: ;
-                default: assert(0) else $error("illegal wr_reg_sel: %0d", cs.wr_reg_sel); 
+                default: assert(0) else $error("illegal wr_r16_sel: %0d", cs.wr_r16_sel); 
             endcase
 
             /* Register <== IDU (Priority 3) */
@@ -121,6 +121,9 @@ module gb_reg_file
             DAT_SPL: bo.data = spl;
             DAT_PCH: bo.data = pch;
             DAT_PCL: bo.data = pcl;
+            DAT_F:   bo.data = rf.f;
+            DAT_ALU: bo.data = res;
+            DAT_Z:   bo.data = rf.z;
             DAT_ZERO: bo.data = 8'h00;
             default: begin bo.data = 'x; assert(0) else $error("illegal data_sel: %0d", cs.data_sel); end
         endcase

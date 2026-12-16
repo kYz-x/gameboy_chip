@@ -9,11 +9,11 @@ package gb_cpu_pkg;
     localparam logic [ALU_OP_WIDTH-1:0] ALU_SUB  = 'd2;
     localparam logic [ALU_OP_WIDTH-1:0] ALU_SBC  = 'd3;
     localparam logic [ALU_OP_WIDTH-1:0] ALU_AND  = 'd4;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_XOR  = 'd5;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_OR   = 'd6;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_CP   = 'd7;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_RLC  = 'd8;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_RRC  = 'd9;
+    localparam logic [ALU_OP_WIDTH-1:0] ALU_XOR  = 'd5; 
+    localparam logic [ALU_OP_WIDTH-1:0] ALU_OR   = 'd6; 
+    localparam logic [ALU_OP_WIDTH-1:0] ALU_CP   = 'd7; 
+    localparam logic [ALU_OP_WIDTH-1:0] ALU_RLC  = 'd8;  
+    localparam logic [ALU_OP_WIDTH-1:0] ALU_RRC  = 'd9; 
     localparam logic [ALU_OP_WIDTH-1:0] ALU_RL   = 'd10;
     localparam logic [ALU_OP_WIDTH-1:0] ALU_RR   = 'd11;
     localparam logic [ALU_OP_WIDTH-1:0] ALU_SLA  = 'd12;
@@ -48,7 +48,8 @@ package gb_cpu_pkg;
     typedef enum logic [3:0] {          // data_sel: what goes on the data bus
         DAT_B, DAT_C, DAT_D, DAT_E,
         DAT_H, DAT_L, DAT_A,
-        DAT_SPH, DAT_SPL, DAT_PCH, DAT_PCL, DAT_ZERO
+        DAT_SPH, DAT_SPL, DAT_PCH, DAT_PCL,
+        DAT_F, DAT_ALU, DAT_Z, DAT_ZERO
     } datasel_t;
 
     typedef enum logic [3:0] {          // wr_reg_sel: 8-bit write target
@@ -68,8 +69,24 @@ package gb_cpu_pkg;
         IDU_PC, IDU_SP, IDU_BC, IDU_DE, IDU_HL, IDU_WZ, IDU_W, IDU_NONE
     } wridudst_t;
 
+    typedef enum logic [1:0] {
+        BUS_IDLE, BUS_WRITE, BUS_READ
+    } busrw_t;
+
     /* ---- Control / bus types ---- */
 
+    /* Slave In/Master Out Interface */
+    typedef struct packed {
+        logic [15:0] addr;
+        logic [7:0]  data;
+        busrw_t rw; 
+    } bus_mosi_if_t; 
+
+    /* Slave Out/Master In Interface */
+    typedef struct packed {
+        logic [7:0]  data;
+    } bus_miso_if_t;
+    
     typedef struct packed {
         addrsel_t    addr_sel;
         datasel_t    data_sel;
@@ -78,7 +95,7 @@ package gb_cpu_pkg;
         wrregsel_t   wr_reg_sel;
         wrbusdst_t   wr_bus_dst;
         logic [3:0]  flags_mask;
-        logic [1:0]  bus_rw;
+        busrw_t      bus_rw;
         wrr16sel_t   wr_r16_sel;
         logic        wr_pc_addr;
         wridudst_t   wr_idu_dst;
@@ -86,16 +103,7 @@ package gb_cpu_pkg;
         logic        idu_adj;
         logic        cb_mode;
     } ctrl_sig_t; 
-
-    typedef struct packed {
-        logic [15:0] addr;
-        logic [7:0]  data;
-        logic [1:0]  rw;
-    } bus_out_if_t; 
-
-    typedef struct packed {
-        logic [7:0]  data;
-    } bus_in_if_t; 
+ 
 
     typedef struct packed {
         logic [7:0] a, f, b, c, d, e, h, l, w, z, ir;

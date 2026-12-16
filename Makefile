@@ -1,4 +1,7 @@
-# Select a module with:  make <target> DUT_NAME=gb_reg_file
+#   make                             compile the RTL of every module
+#   make test-all                    test every module that has a testbench
+#   make test DUT_NAME=gb_irq        lint and test one module
+#   make run  DUT_NAME=gb_irq        simulate one module
 DUT_NAME  ?= gb_alu
 BUILD     := build/$(DUT_NAME)
 NETLIST   := $(BUILD)/netlist
@@ -6,8 +9,11 @@ TB_NAME   := $(DUT_NAME)_tb
 RTL_DIR   := rtl/gb_cpu
 
 # Per-module source list, in compile order (packages first).
-gb_alu_FILES      := gb_cpu_pkg.sv gb_alu.sv
+gb_alu_FILES      := gb_cpu_pkg.sv gb_alu.sv 
 gb_reg_file_FILES := gb_cpu_pkg.sv gb_reg_file.sv
+gb_irq_FILES      := gb_cpu_pkg.sv gb_irq.sv
+gb_idu_FILES      := gb_cpu_pkg.sv gb_idu.sv
+gb_ctrl_FILES    := gb_cpu_pkg.sv gb_ctrl.sv
 
 ifeq ($(strip $($(DUT_NAME)_FILES)),)
 $(error Unknown DUT_NAME '$(DUT_NAME)': add a $(DUT_NAME)_FILES entry to the Makefile)
@@ -17,12 +23,70 @@ TB_FILE   := tb/$(TB_NAME).sv
 EXEC      := $(BUILD)/tb/$(TB_NAME)
 VEC       := $(BUILD)/vectors/$(DUT_NAME)_vectors.txt
 VEC_TB    := $(BUILD)/vec_tb/$(DUT_NAME)_vec_tb
+
+# 'make test' always lints, then runs whatever this module has:
+#   model/<dut>_model.py   reference model self-check
+#   tb/<dut>_vec_tb.cpp    vector regression against that model
+#   tb/<dut>_tb.sv         SystemVerilog testbench
+TEST_STEPS := lint
+ifneq ($(wildcard model/$(DUT_NAME)_model.py),)
+TEST_STEPS += model-check
+endif
+ifneq ($(wildcard tb/$(DUT_NAME)_vec_tb.cpp),)
+TEST_STEPS += test-vec
+endif
+ifneq ($(wildcard $(TB_FILE)),)
+TEST_STEPS += run
+endif
 #FLAGS     := --binary --trace -j 0 --Wall --Wno-fatal --Wno-UNUSED 
 FLAGS     := --binary --trace -j 0 --Wall --Wno-UNUSED 
 
-.PHONY: all lint model-check vectors test-alu test schematic synth clean run
+# 'make' only compiles the RTL (no testbenches). 'make test-all' runs them.
+# In both, a failure does not stop the rest and the failures are listed last.
+MODULES  := gb_alu gb_reg_file gb_irq gb_idu gb_ctrl
+TESTED   := $(strip $(foreach m,$(MODULES),$(if $(wildcard tb/$(m)_tb.sv tb/$(m)_vec_tb.cpp),$(m))))
+UNTESTED := $(filter-out $(TESTED),$(MODULES))
+SOURCED  := $(strip $(foreach m,$(MODULES),$(if $(shell grep -s '^module' $(RTL_DIR)/$(m).sv),$(m))))
+.DEFAULT_GOAL := all
 
-all : $(EXEC)
+.PHONY: all compile test-all lint model-check vectors test-vec test schematic synth clean run
+
+all: compile
+
+compile:
+	@failed=""; \
+	for m in $(SOURCED); do \
+	    echo "=== $$m"; \
+	    $(MAKE) --no-print-directory lint DUT_NAME=$$m || failed="$$failed $$m"; \
+	done; \
+	echo "=== summary"; \
+	echo "compiled: $(SOURCED)"; \
+	echo "empty:    $(filter-out $(SOURCED),$(MODULES))"; \
+	if [ -n "$$failed" ]; then echo "FAILED:  $$failed"; exit 1; fi; \
+	echo "all compiled"
+
+test-all:
+	@failed=""; \
+	for m in $(TESTED); do \
+	    echo "=== $$m"; \
+	    $(MAKE) --no-print-directory test DUT_NAME=$$m || failed="$$failed $$m"; \
+	done; \
+	echo "=== summary"; \
+	echo "tested:       $(TESTED)"; \
+	echo "no testbench: $(UNTESTED)"; \
+	if [ -n "$$failed" ]; then echo "FAILED:      $$failed"; exit 1; fi; \
+	echo "all passed"
+
+# 'run' simulates the SV testbench if there is one, otherwise the vector one.
+ifneq ($(wildcard $(TB_FILE)),)
+run: $(EXEC)
+	$(EXEC)
+else ifneq ($(wildcard tb/$(DUT_NAME)_vec_tb.cpp),)
+run: test-vec
+else
+run:
+	@echo "$(DUT_NAME): no testbench in tb/" && false
+endif
 
 $(EXEC): $(RTL_FILES) $(TB_FILE)
 	mkdir -p $(BUILD)/tb
@@ -43,13 +107,14 @@ $(VEC_TB): $(RTL_FILES) tb/$(DUT_NAME)_vec_tb.cpp
 	verilator --cc --exe --build -j 0 -Wall --top-module $(DUT_NAME) \
 	    -Mdir $(BUILD)/vec_tb -o $(DUT_NAME)_vec_tb $(RTL_FILES) $(CURDIR)/tb/$(DUT_NAME)_vec_tb.cpp
 
-test-alu: $(VEC_TB) $(VEC)
+test-vec: $(VEC_TB) $(VEC)
 	$(VEC_TB) $(VEC)
 
-test: model-check lint test-alu
+test: $(TEST_STEPS)
+	@echo "$(DUT_NAME): ran $(TEST_STEPS)"
 
 lint:
-	verilator --lint-only -Wall --top-module $(DUT_NAME) $(RTL_FILES)
+	verilator --lint-only -Wall --Wno-UNUSED --top-module $(DUT_NAME) $(RTL_FILES)
 
 schematic:
 	mkdir -p $(BUILD)/netlist
@@ -69,6 +134,3 @@ synth:
 
 clean: 
 	rm -rf $(BUILD)
-
-run: $(EXEC)
-	$(EXEC)
