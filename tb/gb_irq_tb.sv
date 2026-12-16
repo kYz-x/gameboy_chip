@@ -60,7 +60,7 @@ module gb_irq_tb
         .bo      (bo)
     );
 
-    always #5 clk = ~clk;
+    always #5 clk <= ~clk;
 
     assign m_cycle = (phase == 2'd3);
 

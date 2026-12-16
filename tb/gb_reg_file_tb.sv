@@ -45,7 +45,7 @@ module gb_reg_file_tb
         .carry     (carry)
     );
 
-    always #5 clk = ~clk;
+    always #5 clk <= ~clk;
 
     /* Expected register values */
     logic [15:0] m_bc, m_de, m_hl, m_wz, m_sp, m_pc, m_af;

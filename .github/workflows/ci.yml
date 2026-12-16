@@ -19,5 +19,5 @@ jobs:
           sudo apt-get install -y verilator
           verilator --version
 
-      - name: Model self-check, lint, ALU vector regression
-        run: make test
+      - name: Model self-check, lint, and tests for every module with a testbench
+        run: make test-all

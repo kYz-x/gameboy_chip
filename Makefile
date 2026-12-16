@@ -42,7 +42,7 @@ ifneq ($(wildcard $(TB_FILE)),)
 TEST_STEPS += run
 endif
 #FLAGS     := --binary --trace -j 0 --Wall --Wno-fatal --Wno-UNUSED 
-FLAGS     := --binary --trace -j 0 --Wall --Wno-UNUSED 
+FLAGS     := --binary --assert --trace -j 0 --Wall --Wno-UNUSED 
 
 # 'make' only compiles the RTL (no testbenches). 'make test-all' runs them.
 # In both, a failure does not stop the rest and the failures are listed last.
@@ -107,7 +107,7 @@ vectors: $(VEC)
 
 $(VEC_TB): $(RTL_FILES) tb/$(DUT_NAME)_vec_tb.cpp
 	mkdir -p $(BUILD)/vec_tb
-	verilator --cc --exe --build -j 0 -Wall --top-module $(DUT_NAME) \
+	verilator --cc --exe --build --assert -j 0 -Wall --top-module $(DUT_NAME) \
 	    -Mdir $(BUILD)/vec_tb -o $(DUT_NAME)_vec_tb $(RTL_FILES) $(CURDIR)/tb/$(DUT_NAME)_vec_tb.cpp
 
 test-vec: $(VEC_TB) $(VEC)
