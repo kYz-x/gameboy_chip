@@ -10,13 +10,13 @@ module gb_reg_file
     input ctrl_sig_t cs,  
 
     /* Controller Status Signals */
-    output logic [3:0] flags,
+    output logic [3:0] flags,          // {Z, N, H, C}
     output logic [7:0] ir,
 
     /* ALU */
     input  logic [7:0] res,
-    input  logic [3:0] flags_in,
-    output logic [3:0] flags_out,
+    input  logic [3:0] flags_in,        // {Z, N, H, C}
+    output logic [3:0] flags_out,       // {Z, N, H, C}
     output logic [7:0] op1,
     output logic [7:0] op2,
 
@@ -41,7 +41,7 @@ module gb_reg_file
     assign op1 = opsel(cs.op1_sel, rf);
     assign op2 = opsel(cs.op2_sel, rf);
     assign flags_out = rf.f[7:4];          // To ALU
-    assign flags     = rf.f[7:4];          // To Controller
+    assign flags     = rf.f[7:4];         // To Controller
     assign ir        = rf.ir;
     assign carry     = flags_in[0];
     assign z_sign    = rf.z[7];              
@@ -66,15 +66,15 @@ module gb_reg_file
                 WR_NONE: ;
                 default: assert(0) else $error("illegal wr_reg_sel: %0d", cs.wr_reg_sel); 
             endcase
-            rf.f <= {4'b0, (rf.f[7:4] & ~cs.flags_mask) | (flags_in & cs.flags_mask)};       // set flags only if mask is set
+            rf.f <= {(rf.f[7:4] & ~cs.flags_mask) | (flags_in & cs.flags_mask), 4'b0};       // set flags only if mask is set
 
             /* 16-bit Register <== WZ (Priority 4) */
             unique case (cs.wr_r16_sel) 
                 R16_SP: rf.sp <= {rf.w,rf.z};
-                R16_BC: begin rf.b <= rf.w; rf.c <= rf.z; end
-                R16_DE: begin rf.d <= rf.w; rf.e <= rf.z; end
-                R16_HL: begin rf.h <= rf.w; rf.l <= rf.z; end
-                R16_AF: begin rf.a <= rf.w; rf.f <= rf.z; end
+                R16_BC: {rf.b, rf.c} <= {rf.w, rf.z}; 
+                R16_DE: {rf.d, rf.e} <= {rf.w, rf.z};
+                R16_HL: {rf.h, rf.l} <= {rf.w, rf.z};
+                R16_AF: {rf.a, rf.f} <= {rf.w, {rf.z[7:4], 4'b0}};
                 R16_PC: rf.pc <= {rf.w,rf.z};
                 R16_NONE: ;
                 default: assert(0) else $error("illegal wr_r16_sel: %0d", cs.wr_r16_sel); 
