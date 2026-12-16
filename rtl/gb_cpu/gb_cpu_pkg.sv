@@ -73,6 +73,13 @@ package gb_cpu_pkg;
         BUS_IDLE, BUS_WRITE, BUS_READ
     } busrw_t;
 
+    typedef enum logic [1:0] {          
+        IDU_OP_OFF,
+        IDU_OP_DEC,
+        IDU_OP_INC,
+        IDU_OP_ADJ 
+    } iduop_t;
+
     /* ---- Control / bus types ---- */
 
     /* Slave In/Master Out Interface */
@@ -86,8 +93,9 @@ package gb_cpu_pkg;
     typedef struct packed {
         logic [7:0]  data;
     } bus_miso_if_t;
-    
-    typedef struct packed {
+
+    /* Control Sigals to the Register File */
+    typedef struct packed {      
         addrsel_t    addr_sel;
         datasel_t    data_sel;
         opsel_t      op1_sel;
@@ -100,7 +108,6 @@ package gb_cpu_pkg;
         logic        wr_pc_addr;
         wridudst_t   wr_idu_dst;
         logic [7:0]  addr_val;
-        logic        idu_adj;
         logic        cb_mode;
     } ctrl_sig_t; 
  
