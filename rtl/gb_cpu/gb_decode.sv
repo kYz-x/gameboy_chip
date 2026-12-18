@@ -1,0 +1,103 @@
+
+module gb_decode
+    import gb_cpu_pkg::*;
+(
+    input  logic [7:0] ir,
+    input  logic       cb_mode,
+    output dec_sig_t   d
+);
+
+    always_comb begin
+        d.src1_r8 = OP_ZERO;
+        d.src2_r8 = OP_ZERO;
+        d.dst_r8 = WR_NONE;
+        d.alu_op = ALU_ADD;
+        d.flags_mask = '0;
+        d.opcode = OP_NOP;
+
+        if (!cb_mode)
+            unique casez(ir) 
+                /* Block 0 */
+                8'b0:                                       // NOP
+                    d.opcode = OP_NOP;
+                
+                // 8'b00???0001:                               // ld r16, imm16
+                //     opcode = OP_LD_R16_IM16
+
+
+                8'b00???111: begin         
+                    d.src1_r8 = OP_A;
+                    d.opcode = OP_ALU8;
+                    if (!ir[5]) begin                        // RLCA, RRCA, RLA, RRA (Set Z = 0 here)
+                        d.flags_mask = 4'b0111;      
+                        d.alu_op = aluop_t'({3'b010, ir[4:3]});      
+                        d.dst_r8 = WR_A;        
+                    end else begin
+                        d.flags_mask = 4'b1111; 
+                        if(ir[4:3] == 2'b0) begin                // DAA, CPL, SCF, CCF (Thanks CISC)
+                            d.alu_op = ALU_DAA;
+                            d.dst_r8 = WR_A;
+                        end else if(ir[4:3] == 2'd1) begin
+                            d.alu_op = ALU_CPL;
+                            d.dst_r8 = WR_A;
+                        end else if(ir[4:3] == 2'd2) begin
+                            d.alu_op = ALU_SCF;
+                            d.dst_r8 = WR_NONE;
+                        end else if(ir[4:3] == 2'd3) begin
+                            d.alu_op = ALU_CCF;
+                            d.dst_r8 = WR_NONE;
+                        end
+                    end
+                end
+
+                /* Block 1 */
+                8'b01??????: begin  
+                    d.src1_r8 = OP_ZERO;               
+                    d.src2_r8 = opsel_t'(ir[2:0]);     
+                    if (ir[5:0] == 6'b110110)             // HALT (LD hl, hl)
+                        d.opcode = OP_HALT;
+                    else if (ir[5:3] == 3'd6) begin       // LD [HL], rs
+                        //r16 = R16_HL;
+                        d.opcode = OP_LD_HL_R8;
+                    end else if (ir[2:0] == 3'd6) begin   // LD rd, [HL]
+                        //r16 = R16_HL; 
+                        d.dst_r8 = wrregsel_t'(ir[5:3]);
+                        d.opcode = OP_LD_R8_HL;
+                    end else begin                        // LD rd, rs
+                        d.dst_r8 = wrregsel_t'(ir[5:3]);
+                        d.opcode = OP_ALU8;
+                    end
+                end
+
+                /* Block 2 */
+                8'b10??????: begin                      
+                    d.src1_r8 = OP_A;
+                    d.alu_op = aluop_t'(ir[5:3]);
+                    if (ir[5:3] == 3'd7) d.dst_r8 = WR_NONE;   // do not write A with CP
+                    else d.dst_r8 = WR_A;  
+                    d.flags_mask = 4'b1111;
+
+                    if (ir[2:0] == 3'd6) begin                     // ALU8 A, [HL]
+                        //r16 = R16_HL
+                        d.opcode = OP_ALU8_HL;
+                    end else begin                                 // ALU8 A, rs                   
+                        d.src2_r8 = opsel_t'(ir[2:0]);
+                        d.opcode = OP_ALU8;
+                    end
+                end
+
+                /* Block 3 */
+                8'b11???110: begin                      // ADD A, imm
+                    d.alu_op = aluop_t'(ir[5:3]);
+                    d.flags_mask = 4'b1111;
+                    if (ir[5:3] == 3'd7) d.dst_r8 = WR_NONE;   
+                    else d.dst_r8 = WR_A;      
+                    d.src1_r8 = OP_A;              
+                    d.opcode = OP_ALU_IMM;
+                end
+
+                default: assert(0) $error("invalid opcode: %08h", ir);
+            endcase
+    end
+
+endmodule

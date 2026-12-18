@@ -4,37 +4,39 @@ package gb_cpu_pkg;
 
     localparam int ALU_OP_WIDTH = 5;
 
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_ADD  = 'd0;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_ADC  = 'd1;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_SUB  = 'd2;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_SBC  = 'd3;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_AND  = 'd4;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_XOR  = 'd5; 
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_OR   = 'd6; 
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_CP   = 'd7; 
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_RLC  = 'd8;  
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_RRC  = 'd9; 
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_RL   = 'd10;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_RR   = 'd11;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_SLA  = 'd12;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_SRA  = 'd13;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_SWAP = 'd14;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_SRL  = 'd15;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_BIT  = 'd16;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_RES  = 'd17;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_SET  = 'd18;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_INC  = 'd19;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_DEC  = 'd20;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_DAA  = 'd21;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_CPL  = 'd22;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_SCF  = 'd23;
-    localparam logic [ALU_OP_WIDTH-1:0] ALU_CCF  = 'd24;
+    typedef enum logic [ALU_OP_WIDTH-1:0] {
+        ALU_ADD  = 5'd0,
+        ALU_ADC  = 5'd1,
+        ALU_SUB  = 5'd2,
+        ALU_SBC  = 5'd3,
+        ALU_AND  = 5'd4,
+        ALU_XOR  = 5'd5,
+        ALU_OR   = 5'd6,
+        ALU_CP   = 5'd7,
+        ALU_RLC  = 5'd8,
+        ALU_RRC  = 5'd9,
+        ALU_RL   = 5'd10,
+        ALU_RR   = 5'd11,
+        ALU_SLA  = 5'd12,
+        ALU_SRA  = 5'd13,
+        ALU_SWAP = 5'd14,
+        ALU_SRL  = 5'd15,
+        ALU_BIT  = 5'd16,
+        ALU_RES  = 5'd17,
+        ALU_SET  = 5'd18,
+        ALU_INC  = 5'd19,
+        ALU_DEC  = 5'd20,
+        ALU_DAA  = 5'd21,
+        ALU_CPL  = 5'd22,
+        ALU_SCF  = 5'd23,
+        ALU_CCF  = 5'd24
+    } aluop_t;
 
 
     /* Select Values */
     typedef enum logic [3:0] {
         OP_B, OP_C, OP_D, OP_E,
-        OP_H, OP_L, OP_A, OP_Z, 
+        OP_H, OP_L, OP_A=4'h7, OP_Z, 
         OP_W, OP_SPH, OP_SPL, OP_PCL,
         OP_IR53, OP_ZERO
     } opsel_t;
@@ -47,14 +49,14 @@ package gb_cpu_pkg;
 
     typedef enum logic [3:0] {          // data_sel: what goes on the data bus
         DAT_B, DAT_C, DAT_D, DAT_E,
-        DAT_H, DAT_L, DAT_A,
+        DAT_H, DAT_L, DAT_A=4'h7, DAT_Z,
         DAT_SPH, DAT_SPL, DAT_PCH, DAT_PCL,
-        DAT_F, DAT_ALU, DAT_Z, DAT_ZERO
+        DAT_F, DAT_ALU, DAT_ZERO
     } datasel_t;
 
     typedef enum logic [3:0] {          // wr_reg_sel: 8-bit write target
         WR_B, WR_C, WR_D, WR_E,
-        WR_H, WR_L, WR_A, WR_Z, WR_W, WR_NONE
+        WR_H, WR_L, WR_A=4'h7, WR_Z, WR_W, WR_NONE
     } wrregsel_t;
 
     typedef enum logic [1:0] {          // wr_bus_dst
@@ -79,6 +81,16 @@ package gb_cpu_pkg;
         IDU_OP_INC,
         IDU_OP_ADJ 
     } iduop_t;
+
+    typedef enum logic [7:0] {          
+        OP_NOP,
+        OP_HALT,
+        OP_LD_HL_R8,
+        OP_LD_R8_HL,
+        OP_ALU8_HL,
+        OP_ALU8,
+        OP_ALU_IMM
+    } opcode_t;
 
     /* ---- Control / bus types ---- */
 
@@ -110,6 +122,15 @@ package gb_cpu_pkg;
         logic [7:0]  addr_val;
         logic        cb_mode;
     } ctrl_sig_t; 
+
+    typedef struct packed {   
+        opsel_t     src1_r8;
+        opsel_t     src2_r8;
+        wrregsel_t  dst_r8;
+        aluop_t     alu_op;
+        logic [3:0] flags_mask;
+        opcode_t    opcode;
+    } dec_sig_t; 
  
 
     typedef struct packed {

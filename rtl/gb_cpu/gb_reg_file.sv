@@ -6,6 +6,9 @@ module gb_reg_file
     input logic clk,
     input logic rst_n,
 
+    /* M-Cycle Enable */
+    input logic mcycle_en,
+
     /* Controller Control Signals */
     input ctrl_sig_t cs,  
 
@@ -41,7 +44,7 @@ module gb_reg_file
     assign op1 = opsel(cs.op1_sel, rf);
     assign op2 = opsel(cs.op2_sel, rf);
     assign flags_out = rf.f[7:4];          // To ALU
-    assign flags     = rf.f[7:4];         // To Controller
+    assign flags     = rf.f[7:4];          // To Controller
     assign ir        = rf.ir;
     assign carry     = flags_in[0];
     assign z_sign    = rf.z[7];              
@@ -51,7 +54,7 @@ module gb_reg_file
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             rf <= '0;
-        end else begin
+        end else if (mcycle_en) begin
             /* 8-bit Register <== ALU Result (Priority 5) */
             unique case (cs.wr_reg_sel) 
                 WR_B: rf.b <= res;

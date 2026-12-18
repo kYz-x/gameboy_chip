@@ -5,7 +5,7 @@
 module gb_alu 
     import gb_cpu_pkg::*;
 (
-    input  logic [ALU_OP_WIDTH-1:0] op,         // Operation code
+    input  aluop_t op,                          // Operation code
     input  logic [7:0] a,
     input  logic [7:0] b,
     input  logic [3:0] flags_in,                // {Z, N, H, C}
