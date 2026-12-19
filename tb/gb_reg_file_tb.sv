@@ -1,5 +1,7 @@
 // Testbench for gb_reg_file: write paths, flags, selects, status outputs,
 // and a wr_r16_sel x wr_idu_dst sweep.
+// mcycle_en is held at 1 (every clock is an M-cycle edge) except in test_mcycle_en, which
+// checks that no write path changes state while it is 0. (mcycle_en port + that test: Claude)
 // TODO: same-cycle priority between write sources, ADR_AF (TODO in the RTL).
 // +conflict drives one illegal pair; the run must then fail in u_chk.
 module gb_reg_file_tb
@@ -8,6 +10,7 @@ module gb_reg_file_tb
 
     logic clk;
     logic rst_n;
+    logic mcycle_en;
 
     /* DUT inputs */
     ctrl_sig_t   cs;
@@ -30,6 +33,7 @@ module gb_reg_file_tb
     gb_reg_file dut (
         .clk       (clk),
         .rst_n     (rst_n),
+        .mcycle_en (mcycle_en),
         .cs        (cs),
         .flags     (flags),
         .ir        (ir),
@@ -144,6 +148,7 @@ module gb_reg_file_tb
 
     task automatic test_wr_reg();
         for (int k = 0; k <= int'(WR_NONE); k++) begin
+            if (wrregsel_t'(k).name() == "") continue;     // encoding gap (6: [HL] slot)
             cs.wr_reg_sel = wrregsel_t'(k);
             res           = 8'h31 + 8'(k) * 8'h13;
             case (wrregsel_t'(k))
@@ -240,6 +245,8 @@ module gb_reg_file_tb
 
         /* op1 and op2 walk in opposite directions, so they differ */
         for (int k = 0; k <= int'(OP_ZERO); k++) begin
+            if (opsel_t'(k).name() == "" || opsel_t'(int'(OP_ZERO) - k).name() == "")
+                continue;                                    // encoding gap (6: [HL] slot)
             cs.op1_sel = opsel_t'(k);
             cs.op2_sel = opsel_t'(int'(OP_ZERO) - k);
             #1;
@@ -292,10 +299,44 @@ module gb_reg_file_tb
         flags_in = '0;
     endtask
 
+    /* Every write path driven while mcycle_en = 0: nothing may change for several clocks.
+       Then one enabled edge: every write lands. */
+    task automatic test_mcycle_en();
+        logic [3:0] f_new;
+        f_new = ~m_af[7:4];
+
+        mcycle_en     = 1'b0;
+        cs.wr_reg_sel = WR_B;   res      = 8'hEE;        // ALU   -> B
+        cs.wr_r16_sel = R16_DE;                          // WZ    -> DE
+        cs.wr_idu_dst = IDU_PC; idu_val  = 16'hBEEF;     // IDU   -> PC
+        cs.wr_bus_dst = BUS_IR; bi.data  = 8'h77;        // bus   -> IR
+        cs.flags_mask = 4'hF;   flags_in = f_new;        // flags -> F
+        repeat (3) begin
+            @(posedge clk);
+            @(negedge clk);
+            check_all();
+            check8("ir (mcycle_en = 0)",    ir,             m_ir);
+            check8("flags (mcycle_en = 0)", {4'b0, flags},  {4'b0, m_af[7:4]});
+        end
+
+        mcycle_en = 1'b1;
+        step();
+        m_bc[15:8] = 8'hEE;
+        m_de       = m_wz;
+        m_pc       = 16'hBEEF;
+        m_ir       = 8'h77;
+        m_af[7:4]  = f_new;
+        check_all();
+        check8("ir (one enabled edge)",    ir,            m_ir);
+        check8("flags (one enabled edge)", {4'b0, flags}, {4'b0, m_af[7:4]});
+        flags_in = '0;
+    endtask
+
     initial begin
         int n_pairs;
-        clk     = 1'b0;
-        rst_n   = 1'b0;
+        clk       = 1'b0;
+        rst_n     = 1'b0;
+        mcycle_en = 1'b1;
         n_pairs = 0;
 
         idle();
@@ -322,6 +363,7 @@ module gb_reg_file_tb
             end
         end
 
+        test_mcycle_en();  $display("mcycle_en    ok");
         test_wr_reg();     $display("wr_reg_sel   ok");
         test_ir();         $display("IR / IR53    ok");
         test_pc_vector();  $display("PC vector    ok");
