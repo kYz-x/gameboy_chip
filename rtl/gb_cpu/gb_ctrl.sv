@@ -24,7 +24,7 @@ module gb_ctrl
     output logic [4:0] irq_ack,
 
     /* ALU */
-    output logic [ALU_OP_WIDTH-1:0] alu_op
+    output logic [4:0] alu_op
 );
     logic cb_mode, fetch, ime, ime_next;
     logic in_irq, in_irq_next;
@@ -33,7 +33,7 @@ module gb_ctrl
     opcode_t opcode;
 
 
-    gb_decode u_decode (
+    gb_decode u_gb_decode (
         .ir(ir),
         .cb_mode(cb_mode),
         .d(d)

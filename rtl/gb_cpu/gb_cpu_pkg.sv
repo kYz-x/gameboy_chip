@@ -1,10 +1,12 @@
 package gb_cpu_pkg;
 
+    /* IE & IF Address */
+    localparam logic [15:0] IE_ADDR = 16'hFFFF;
+    localparam logic [15:0] IF_ADDR = 16'hFF0F;
+
     /* ---- ALU op codes ---- */
 
-    localparam int ALU_OP_WIDTH = 5;
-
-    typedef enum logic [ALU_OP_WIDTH-1:0] {
+    typedef enum logic [4:0] {
         ALU_ADD  = 5'd0,
         ALU_ADC  = 5'd1,
         ALU_SUB  = 5'd2,

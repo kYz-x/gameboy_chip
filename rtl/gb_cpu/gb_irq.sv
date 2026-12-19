@@ -25,9 +25,6 @@ module gb_irq
     output bus_miso_if_t bo
 );
 
-    localparam logic [15:0] IE_ADDR = 16'hFFFF;
-    localparam logic [15:0] IF_ADDR = 16'hFF0F;
-
     logic [4:0] if_, if_next, if_new;
     logic [7:0] ie, ie_next;
     logic [4:0] irq_vector_r [4:0], irq_vector;
@@ -59,7 +56,7 @@ module gb_irq
         else if ((bi.rw == BUS_READ) & (bi.addr == IE_ADDR))
             bo.data = ie;
         else
-            bo.data = '0;
+            bo.data = '1;
 
     end 
 
