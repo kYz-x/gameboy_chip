@@ -16,8 +16,10 @@ gb_alu_FILES      := gb_cpu_pkg.sv gb_alu.sv
 gb_reg_file_FILES := gb_cpu_pkg.sv gb_reg_file.sv
 gb_irq_FILES      := gb_cpu_pkg.sv gb_irq.sv
 gb_idu_FILES      := gb_cpu_pkg.sv gb_idu.sv
-gb_ctrl_FILES    := gb_cpu_pkg.sv gb_decode.sv gb_ctrl.sv
+gb_ctrl_FILES     := gb_cpu_pkg.sv gb_decode.sv gb_ctrl.sv
 gb_decode_FILES   := gb_cpu_pkg.sv gb_decode.sv
+gb_mcycle_FILES   := gb_mcycle.sv
+gb_cpu_FILES      := gb_cpu_pkg.sv gb_decode.sv  gb_ctrl.sv gb_reg_file.sv gb_alu.sv gb_irq.sv gb_idu.sv gb_cpu.sv
 
 ifeq ($(strip $($(DUT_NAME)_FILES)),)
 $(error Unknown DUT_NAME '$(DUT_NAME)': add a $(DUT_NAME)_FILES entry to the Makefile)
@@ -47,7 +49,7 @@ FLAGS     := --binary --assert --trace -j 0 --Wall --Wno-UNUSED
 
 # 'make' only compiles the RTL (no testbenches). 'make test-all' runs them.
 # In both, a failure does not stop the rest and the failures are listed last.
-MODULES  := gb_alu gb_reg_file gb_irq gb_idu gb_ctrl gb_decode
+MODULES  := gb_alu gb_reg_file gb_irq gb_idu gb_ctrl gb_decode gb_mcycle
 TESTED   := $(strip $(foreach m,$(MODULES),$(if $(wildcard tb/$(m)_tb.sv tb/$(m)_vec_tb.cpp),$(m))))
 UNTESTED := $(filter-out $(TESTED),$(MODULES))
 SOURCED  := $(strip $(foreach m,$(MODULES),$(if $(shell grep -s '^module' $(RTL_DIR)/$(m).sv),$(m))))

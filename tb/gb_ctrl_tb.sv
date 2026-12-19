@@ -1,4 +1,4 @@
-// Self-checking testbench for gb_ctrl.            *** Written by Claude, not Igor. ***
+// Self-checking testbench for gb_ctrl.            *** Written by Claude. ***
 // Run with:  make run DUT_NAME=gb_ctrl        (or: make test DUT_NAME=gb_ctrl)
 // Waves:     build/gb_ctrl/tb/gb_ctrl_tb +dump
 //
