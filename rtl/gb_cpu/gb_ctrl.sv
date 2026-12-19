@@ -26,10 +26,11 @@ module gb_ctrl
     /* ALU */
     output logic [ALU_OP_WIDTH-1:0] alu_op
 );
-    logic cb_mode;
-    logic fetch;
+    logic cb_mode, fetch, ime, ime_next;
+    logic in_irq, in_irq_next;
     dec_sig_t d;
     logic [3:0] m_step, m_step_next;
+    opcode_t opcode;
 
 
     gb_decode u_decode (
@@ -40,7 +41,8 @@ module gb_ctrl
 
     /* TODO */
     assign cb_mode = '0;
-    assign irq_ack = '0; 
+
+    assign opcode = in_irq ? OP_IRQ : d.opcode;
 
     always_comb begin
         
@@ -62,11 +64,68 @@ module gb_ctrl
         idu_op            = IDU_OP_OFF;
         m_step_next       = '0;
         fetch             = '0;
+        ime_next          = ime;
+        irq_ack           = '0;
+        in_irq_next       = in_irq;
 
+        unique case (opcode) 
+            OP_IRQ: begin
+                unique case (m_step)
+                    4'd0: m_step_next   = 4'd1;     // NOP
+                    4'd1: begin                     // SP <- SP - 1
+                        cs.addr_sel   = ADR_SP;
+                        idu_op        = IDU_OP_DEC;
+                        cs.wr_idu_dst = IDU_SP;
+                        m_step_next   = 4'd2;
+                    end
+                    4'd2: begin                     // SP <- SP - 1, mem[SP] <- pch
+                        cs.addr_sel   = ADR_SP;
+                        cs.data_sel   = DAT_PCH;
+                        cs.bus_rw     = BUS_WRITE;
+                        idu_op        = IDU_OP_DEC;
+                        cs.wr_idu_dst = IDU_SP;
+                        m_step_next   = 4'd3;
+                    end
+                    4'd3: begin                     // SP <- SP, mem[SP] <- pcl, PC <- addr_val
+                        cs.addr_sel   = ADR_SP;
+                        cs.data_sel   = DAT_PCL;
+                        cs.bus_rw     = BUS_WRITE;
+                        idu_op        = IDU_OP_OFF;
+                        cs.wr_idu_dst = IDU_SP;
 
-
-    
-        unique case (d.opcode) 
+                        cs.wr_pc_addr = 1'b1;
+                        priority casez (irq_req)
+                            5'b????1: begin 
+                                cs.addr_val = 8'h40;
+                                irq_ack[0]  = 1'b1;
+                            end
+                            5'b???10: begin 
+                                cs.addr_val = 8'h48;
+                                irq_ack[1]  = 1'b1;
+                            end
+                            5'b??100: begin 
+                                cs.addr_val = 8'h50;
+                                irq_ack[2]  = 1'b1;
+                            end
+                            5'b?1000: begin 
+                                cs.addr_val = 8'h58;
+                                irq_ack[3]  = 1'b1;
+                            end
+                            5'b10000: begin 
+                                cs.addr_val = 8'h60;
+                                irq_ack[4]  = 1'b1;
+                            end
+                            default: assert(0) else $error("invalid irq: %h", irq_req);
+                        endcase
+                        m_step_next   = 4'd4;
+                    end
+                    4'd4: begin
+                        fetch = 1;
+                        in_irq_next = '0;
+                    end
+                    default: assert(0) else $error ("wrong value of m_step: %d", m_step);
+                endcase
+            end 
 
             OP_NOP: fetch = 1'b1;
 
@@ -147,6 +206,15 @@ module gb_ctrl
                 end
             end
 
+            OP_EI: begin
+                ime_next = 1'b1;
+                fetch    = 1'b1;
+            end
+
+            OP_DI: begin
+                ime_next = 1'b0;
+                fetch    = 1'b1;
+            end
 
             OP_HALT: fetch = 1'b1;       // TODO
 
@@ -156,21 +224,31 @@ module gb_ctrl
 
         /* Fetch on last mcycle */
         if (fetch == 1'b1) begin
-            // Fetch Next Instruction
-            cs.addr_sel   = ADR_PC;
-            cs.wr_bus_dst = BUS_IR;
-            cs.wr_idu_dst = IDU_PC;
-            idu_op        = IDU_OP_INC;
-            cs.bus_rw     = BUS_READ;
+            if (|irq_req && ime && (opcode != OP_DI)) begin     // dispatch irq begins if IME is set but not if DI is executed.
+                in_irq_next = 1'b1;
+                ime_next = 1'b0;
+            end else begin
+                // Fetch Next Instruction
+                cs.addr_sel   = ADR_PC;
+                cs.wr_bus_dst = BUS_IR;
+                cs.wr_idu_dst = IDU_PC;
+                idu_op        = IDU_OP_INC;
+                cs.bus_rw     = BUS_READ;
+            end
         end
     end 
 
 
+
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            m_step <= '0;
+            m_step       <= '0;
+            in_irq       <= '0;
+            ime          <= '0;
         end else if (mcycle_en) begin
-            m_step <= m_step_next;
+            m_step       <= m_step_next;
+            in_irq       <= in_irq_next;
+            ime          <= ime_next;
         end
     end
 

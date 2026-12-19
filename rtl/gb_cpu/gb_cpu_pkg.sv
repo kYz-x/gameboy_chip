@@ -83,7 +83,10 @@ package gb_cpu_pkg;
     } iduop_t;
 
     typedef enum logic [7:0] {          
-        OP_NOP,
+        OP_NOP, 
+        OP_IRQ,
+        OP_EI,
+        OP_DI,
         OP_HALT,
         OP_LD_HL_R8,
         OP_LD_R8_HL,

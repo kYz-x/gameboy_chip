@@ -96,6 +96,11 @@ module gb_decode
                     d.opcode = OP_ALU_IMM;
                 end
 
+                8'b11111011: d.opcode = OP_EI;
+                
+                8'b11110011: d.opcode = OP_DI;
+                
+
                 default: assert(0) $error("invalid opcode: %08h", ir);
             endcase
     end
