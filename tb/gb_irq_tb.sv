@@ -159,10 +159,10 @@ module gb_irq_tb
     task automatic test_bus();
         bus_write(ADDR_IE, 8'hA5);
         bus_write(ADDR_IF, 8'h0A);
-        read_check("read of another address", ADDR_OTHER, 8'h00);
+        read_check("read of another address", ADDR_OTHER, 8'hFF);   // not IE/IF: open bus
         bi.addr = ADDR_IF;      // address without a read
         #1;
-        check("idle bus, IF address", bo.data, 8'h00);
+        check("idle bus, IF address", bo.data, 8'hFF);          // no read: open bus
         mcycle();
         bus_write(ADDR_OTHER, 8'hFF);
         read_check("IF after write elsewhere", ADDR_IF, 8'hEA);

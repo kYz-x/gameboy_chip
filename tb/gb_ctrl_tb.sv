@@ -59,7 +59,7 @@ module gb_ctrl_tb
     iduop_t      idu_op;
     logic [4:0]  irq_req = '0;
     logic [4:0]  irq_ack;
-    logic [ALU_OP_WIDTH-1:0] alu_op;
+    logic [$bits(aluop_t)-1:0] alu_op;
 
     int checks, errors;
 
