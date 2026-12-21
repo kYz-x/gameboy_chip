@@ -91,7 +91,6 @@ package gb_cpu_pkg;
         OP_DI,
         OP_HALT,
         OP_LD_HL_R8,
-        OP_LD_R8_HL,
         OP_ALU8_HL,
         OP_ALU8,
         OP_ALU_IMM

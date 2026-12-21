@@ -2,6 +2,7 @@
 #   make test-all                    test every module that has a testbench
 #   make test DUT_NAME=gb_irq        lint and test one module
 #   make run  DUT_NAME=gb_irq        simulate one module
+#   make run-x DUT_NAME=gb_irq       simulate one module with every 'x forced to 1
 ifdef DUT
 $(error Unknown variable DUT: use DUT_NAME=$(DUT))
 endif
@@ -27,13 +28,14 @@ endif
 RTL_FILES := $(addprefix $(RTL_DIR)/,$($(DUT_NAME)_FILES))
 TB_FILE   := tb/$(TB_NAME).sv
 EXEC      := $(BUILD)/tb/$(TB_NAME)
+EXEC_X    := $(BUILD)/tb_x/$(TB_NAME)
 VEC       := $(BUILD)/vectors/$(DUT_NAME)_vectors.txt
 VEC_TB    := $(BUILD)/vec_tb/$(DUT_NAME)_vec_tb
 
 # 'make test' always lints, then runs whatever this module has:
 #   model/<dut>_model.py   reference model self-check
 #   tb/<dut>_vec_tb.cpp    vector regression against that model
-#   tb/<dut>_tb.sv         SystemVerilog testbench
+#   tb/<dut>_tb.sv         SystemVerilog testbench, then again with 'x forced to 1
 TEST_STEPS := lint
 ifneq ($(wildcard model/$(DUT_NAME)_model.py),)
 TEST_STEPS += model-check
@@ -42,7 +44,7 @@ ifneq ($(wildcard tb/$(DUT_NAME)_vec_tb.cpp),)
 TEST_STEPS += test-vec
 endif
 ifneq ($(wildcard $(TB_FILE)),)
-TEST_STEPS += run
+TEST_STEPS += run run-x
 endif
 #FLAGS     := --binary --trace -j 0 --Wall --Wno-fatal --Wno-UNUSED 
 FLAGS     := --binary --assert --trace -j 0 --Wall --Wno-UNUSED 
@@ -55,7 +57,7 @@ UNTESTED := $(filter-out $(TESTED),$(MODULES))
 SOURCED  := $(strip $(foreach m,$(MODULES),$(if $(shell grep -s '^module' $(RTL_DIR)/$(m).sv),$(m))))
 .DEFAULT_GOAL := all
 
-.PHONY: all compile test-all lint model-check vectors test-vec test schematic synth clean run
+.PHONY: all compile test-all lint model-check vectors test-vec test schematic synth clean run run-x
 
 all: compile
 
@@ -98,6 +100,15 @@ $(EXEC): $(RTL_FILES) $(TB_FILE)
 	mkdir -p $(BUILD)/tb
 	verilator $(FLAGS) -Mdir $(BUILD)/tb -o $(TB_NAME) $(RTL_FILES) $(TB_FILE)
 
+# Verilator has no X: it replaces each 'x in the RTL with a real value, often 0,
+# which can hide a bug. Running again with all ones shows results that use an 'x.
+run-x: $(EXEC_X)
+	$(EXEC_X)
+
+$(EXEC_X): $(RTL_FILES) $(TB_FILE)
+	mkdir -p $(BUILD)/tb_x
+	verilator $(FLAGS) --x-assign 1 -Mdir $(BUILD)/tb_x -o $(TB_NAME) $(RTL_FILES) $(TB_FILE)
+
 # --- Vector regression against the Python reference model (model/) ---
 model-check:
 	python3 model/$(DUT_NAME)_model.py
@@ -139,4 +150,4 @@ synth:
 	#xdot $(BUILD)/netlist/$(DUT_NAME)_netlist_yos.dot
 
 clean: 
-	rm -rf $(BUILD)
+	rm -rf build/*

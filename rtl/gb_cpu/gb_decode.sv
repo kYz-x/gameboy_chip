@@ -61,8 +61,9 @@ module gb_decode
                         d.opcode = OP_LD_HL_R8;
                     end else if (ir[2:0] == 3'd6) begin   // LD rd, [HL]
                         //r16 = R16_HL; 
-                        d.dst_r8 = wrregsel_t'(ir[5:3]);
-                        d.opcode = OP_LD_R8_HL;
+                        d.dst_r8  = wrregsel_t'(ir[5:3]);
+                        d.src2_r8 = OP_Z;       
+                        d.opcode  = OP_ALU8_HL;
                     end else begin                        // LD rd, rs
                         d.dst_r8 = wrregsel_t'(ir[5:3]);
                         d.opcode = OP_ALU8;
@@ -79,6 +80,7 @@ module gb_decode
 
                     if (ir[2:0] == 3'd6) begin                     // ALU8 A, [HL]
                         //r16 = R16_HL
+                        d.src2_r8 = OP_Z;
                         d.opcode = OP_ALU8_HL;
                     end else begin                                 // ALU8 A, rs                   
                         d.src2_r8 = opsel_t'(ir[2:0]);
@@ -92,7 +94,8 @@ module gb_decode
                     d.flags_mask = 4'b1111;
                     if (ir[5:3] == 3'd7) d.dst_r8 = WR_NONE;   
                     else d.dst_r8 = WR_A;      
-                    d.src1_r8 = OP_A;              
+                    d.src1_r8 = OP_A;
+                    d.src2_r8 = OP_Z;                   // Used to store imm               
                     d.opcode = OP_ALU_IMM;
                 end
 

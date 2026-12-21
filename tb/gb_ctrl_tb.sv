@@ -80,6 +80,8 @@ module gb_ctrl_tb
         aluop_t      alu_op;
         bit          chk_ops;
         opsel_t      op1, op2;
+        bit          chk_ld;       // op1/op2 must be ld_src and OP_ZERO, in either order
+        opsel_t      ld_src;
     } row_t;
 
     row_t exp_rows[$];
@@ -133,6 +135,8 @@ module gb_ctrl_tb
         r.chk_ops    = 1'b0;
         r.op1        = OP_ZERO;
         r.op2        = OP_ZERO;
+        r.chk_ld     = 1'b0;
+        r.ld_src     = OP_ZERO;
         return r;
     endfunction
 
@@ -190,6 +194,16 @@ module gb_ctrl_tb
         return r;
     endfunction
 
+    // Final row of a "r <- x" load: the ALU computes x + 0, flags untouched
+    function automatic row_t ld_row(int dst, opsel_t src);
+        row_t r = fetch_row(wr_of(dst), '0);
+        r.chk_alu = 1'b1;
+        r.alu_op  = ALU_ADD;
+        r.chk_ld  = 1'b1;
+        r.ld_src  = src;
+        return r;
+    endfunction
+
     /* ---- Checking ---- */
     `define CHK_E(field, g, x) \
         begin \
@@ -232,6 +246,16 @@ module gb_ctrl_tb
         if (e.chk_ops) begin
             `CHK_E("op1_sel", cs.op1_sel, e.op1)
             `CHK_E("op2_sel", cs.op2_sel, e.op2)
+        end
+        if (e.chk_ld) begin
+            checks++;
+            if (!((cs.op1_sel == e.ld_src && cs.op2_sel == OP_ZERO) ||
+                  (cs.op1_sel == OP_ZERO  && cs.op2_sel == e.ld_src))) begin
+                errors++;
+                if (errors <= MAX_REPORTS)
+                    $display("FAIL %s, M-cycle %0d, operands: got op1=%0d op2=%0d, expected %s and OP_ZERO",
+                             name, cyc, cs.op1_sel, cs.op2_sel, e.ld_src.name());
+            end
         end
         // A bus -> register write needs a bus read
         checks++;
@@ -417,7 +441,7 @@ module gb_ctrl_tb
         for (int d = 0; d < 8; d++) begin
             for (int s = 0; s < 8; s++) begin
                 if (d == 6 || s == 6) continue;
-                exp_rows.push_back(fetch_row(wr_of(d), '0));
+                exp_rows.push_back(ld_row(d, op_of(s)));
                 run_instr($sformatf("LD r%0d,r%0d", d, s), {2'b01, 3'(d), 3'(s)});
             end
         end
@@ -442,7 +466,7 @@ module gb_ctrl_tb
         for (int r = 0; r < 8; r++) begin
             if (r == 6) continue;
             exp_rows.push_back(read_hl_row());
-            exp_rows.push_back(fetch_row(wr_of(r), '0));
+            exp_rows.push_back(ld_row(r, OP_Z));
             run_instr($sformatf("LD r%0d,[HL]", r), {2'b01, 3'(r), 3'd6});
         end
 

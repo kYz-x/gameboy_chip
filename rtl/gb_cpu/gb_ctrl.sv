@@ -26,7 +26,7 @@ module gb_ctrl
     /* ALU */
     output logic [4:0] alu_op
 );
-    logic cb_mode, fetch, ime, ime_next;
+    logic cb_mode, do_fetch, do_alu, ime, ime_next;
     logic in_irq, in_irq_next;
     dec_sig_t d;
     logic [3:0] m_step, m_step_next;
@@ -63,7 +63,8 @@ module gb_ctrl
         alu_op            = ALU_ADD;
         idu_op            = IDU_OP_OFF;
         m_step_next       = '0;
-        fetch             = '0;
+        do_fetch          = '0;
+        do_alu            = '0;
         ime_next          = ime;
         irq_ack           = '0;
         in_irq_next       = in_irq;
@@ -120,45 +121,36 @@ module gb_ctrl
                         m_step_next   = 4'd4;
                     end
                     4'd4: begin
-                        fetch = 1;
+                        do_fetch = 1;
                         in_irq_next = '0;
                     end
                     default: assert(0) else $error ("wrong value of m_step: %d", m_step);
                 endcase
             end 
 
-            OP_NOP: fetch = 1'b1;
+            OP_NOP: do_fetch = 1'b1;
 
             // ALU 8-bits (including LD r8, r8)
-            OP_ALU8: begin
-                alu_op         = d.alu_op;
-                cs.op1_sel     = d.src1_r8;
-                cs.op2_sel     = d.src2_r8;
-                cs.wr_reg_sel  = d.dst_r8;
-                cs.flags_mask  = d.flags_mask;
-                fetch          = 1'b1;
+            OP_ALU8: begin                          // r8 <- r8 op r8, Fetch
+                do_alu   = 1'b1;
+                do_fetch = 1'b1;
             end
 
-            // ALU 8-bits (indirect HL)
+            // ALU 8-bits (indirect HL, including LD r8, HL)
             OP_ALU8_HL: begin
                 if (m_step == '0) begin                   // Z <- mem[HL]
                     cs.addr_sel   = ADR_HL;
-                    cs.wr_bus_dst = BUS_Z;
                     cs.bus_rw     = BUS_READ;
+                    cs.wr_bus_dst = BUS_Z;     
                     m_step_next   = 4'b1;
 
-                end else begin
-                    alu_op        = d.alu_op;
-                    cs.wr_reg_sel = d.dst_r8;
-                    cs.op1_sel    = d.src1_r8;
-                    cs.op2_sel    = OP_Z;
-                    cs.flags_mask = d.flags_mask;
-                    m_step_next   = '0;
-                    fetch         = 1'b1;
+                end else begin                            // Alu, Fetch
+                    do_alu        = 1'b1;
+                    do_fetch      = 1'b1;
                 end
             end
 
-            OP_ALU_IMM:
+            OP_ALU_IMM: begin
                 if (m_step == '0) begin                   // Z <- mem[PC], PC <- PC + 1
                     cs.addr_sel   = ADR_PC;
                     cs.wr_bus_dst = BUS_Z;
@@ -167,15 +159,11 @@ module gb_ctrl
                     idu_op        = IDU_OP_INC;
                     m_step_next   = 4'b1;
 
-                end else begin                           // r8 <- Z, Fetch
-                    alu_op        = d.alu_op;
-                    cs.wr_reg_sel = d.dst_r8;
-                    cs.op1_sel    = d.src1_r8;
-                    cs.op2_sel    = OP_Z;
-                    cs.flags_mask = d.flags_mask;
-                    m_step_next   = '0;
-                    fetch         = 1'b1;
+                end else begin                           // Alu, Fetch
+                    do_alu        = 1'b1;
+                    do_fetch      = 1'b1;
                 end
+            end
 
             OP_LD_HL_R8: begin
                 if (m_step == '0) begin                   // mem[HL] <- r8
@@ -184,46 +172,38 @@ module gb_ctrl
                     cs.bus_rw     = BUS_WRITE;
                     m_step_next   = 4'b1;
 
-                end else begin
-                    fetch         = 1'b1;
-                end
-            end
-
-            OP_LD_R8_HL: begin
-                if (m_step == '0) begin                     // Z <- mem[HL]
-                    cs.addr_sel   = ADR_HL;
-                    cs.bus_rw     = BUS_READ;
-                    cs.wr_bus_dst = BUS_Z;
-                    m_step_next   = 4'b1;
-
-                end else begin                              // r8 <- Z
-                    fetch         = 1'b1;
-                    cs.wr_reg_sel = d.dst_r8;
-                    cs.op1_sel    = OP_Z;
-                    cs.flags_mask = d.flags_mask;
-                    m_step_next   = '0;
-                    fetch         = 1'b1;
+                end else begin                            // Fetch
+                    do_fetch      = 1'b1;
                 end
             end
 
             OP_EI: begin
                 ime_next = 1'b1;
-                fetch    = 1'b1;
+                do_fetch = 1'b1;
             end
 
             OP_DI: begin
                 ime_next = 1'b0;
-                fetch    = 1'b1;
+                do_fetch = 1'b1;
             end
 
-            OP_HALT: fetch = 1'b1;       // TODO
+            OP_HALT: do_fetch = 1'b1;       // TODO
 
 
             default : assert(0) $error("invalid family: %h", d.opcode);
         endcase
 
-        /* Fetch on last mcycle */
-        if (fetch == 1'b1) begin
+        /* ALU operation requested */
+        if (do_alu) begin
+            alu_op        = d.alu_op;
+            cs.wr_reg_sel = d.dst_r8;
+            cs.op1_sel    = d.src1_r8;
+            cs.op2_sel    = d.src2_r8;
+            cs.flags_mask = d.flags_mask;
+        end
+
+        /* Fetch requested */
+        if (do_fetch) begin
             if (|irq_req && ime && (opcode != OP_DI)) begin     // dispatch irq begins if IME is set but not if DI is executed.
                 in_irq_next = 1'b1;
                 ime_next = 1'b0;
@@ -235,7 +215,7 @@ module gb_ctrl
                 idu_op        = IDU_OP_INC;
                 cs.bus_rw     = BUS_READ;
             end
-        end
+        end 
     end 
 
 
