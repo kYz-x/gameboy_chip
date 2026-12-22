@@ -137,12 +137,14 @@ module gb_ctrl
                 do_fetch = 1'b1;
             end
 
-            // ALU 8-bits (indirect HL, including LD r8, HL)
-            OP_ALU8_HL: begin
-                if (m_step == '0) begin                   // Z <- mem[HL]
-                    cs.addr_sel   = ADR_HL;
+            // ALU 8-bits (indirect addressing)
+            OP_ALU8_MEM: begin
+                if (m_step == '0) begin                   // Z <- mem[r16mem], r16mem <- r16mem idu_op 1
+                    cs.addr_sel   = d.addr_sel;
+                    cs.wr_idu_dst = d.wr_idu_dst;
                     cs.bus_rw     = BUS_READ;
                     cs.wr_bus_dst = BUS_Z;     
+                    idu_op        = d.idu_op;
                     m_step_next   = 4'b1;
 
                 end else begin                            // Alu, Fetch
@@ -190,11 +192,13 @@ module gb_ctrl
                     default: assert(0) else $error ("wrong value of m_step: %d", m_step);
                 endcase
 
-            OP_LD_HL_R8: begin
-                if (m_step == '0) begin                   // mem[HL] <- r8
-                    cs.addr_sel   = ADR_HL;
+            OP_LD_MEM_R8: begin
+                if (m_step == '0) begin                   // mem[r16mem] <- r8
+                    cs.addr_sel   = d.addr_sel;
+                    cs.wr_idu_dst = d.wr_idu_dst;
                     cs.data_sel   = datasel_t'(d.src2_r8);
                     cs.bus_rw     = BUS_WRITE;
+                    idu_op        = d.idu_op;
                     m_step_next   = 4'b1;
 
                 end else begin                            // Fetch

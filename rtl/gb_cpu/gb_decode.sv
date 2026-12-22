@@ -15,6 +15,10 @@ module gb_decode
         d.flags_mask = '0;
         d.opcode = OP_NOP;
         d.clr_z = '0;
+        d.addr_sel = ADR_ZERO;
+        d.idu_op = IDU_OP_OFF;
+        d.wr_idu_dst = IDU_NONE;
+
 
         if (!cb_mode)
             unique casez(ir) 
@@ -24,6 +28,36 @@ module gb_decode
                 
                 // 8'b00???0001:                               // ld r16, imm16
                 //     opcode = OP_LD_R16_IM16
+
+                // 8'b00??0010: begin                                  
+                //     ;
+                // end
+
+                8'b00???010: begin                       // ld A, [rr] / ld [rr], A
+                    unique case (ir[5:4])
+                        2'd0: d.addr_sel = ADR_BC;
+                        2'd1: d.addr_sel = ADR_DE;
+                        2'd2: begin
+                            d.addr_sel   = ADR_HL;
+                            d.idu_op     = IDU_OP_INC;
+                            d.wr_idu_dst = IDU_HL;
+                        end
+                        2'd3: begin
+                            d.addr_sel   = ADR_HL;
+                            d.idu_op     = IDU_OP_DEC;
+                            d.wr_idu_dst = IDU_HL;
+                        end
+                    endcase
+
+                    if (ir[3]) begin                     // ld A, [rr]
+                        d.src2_r8 = OP_Z;
+                        d.dst_r8 = WR_A;
+                        d.opcode = OP_ALU8_MEM;
+                    end else begin                      // ld [rr], A
+                        d.src2_r8 = OP_A;
+                        d.opcode = OP_LD_MEM_R8;
+                    end
+                end
 
                 8'b00???110: begin                 
                     if (ir[5:3] == 3'd6) begin                       // ld [HL], imm8
@@ -67,13 +101,13 @@ module gb_decode
                     if (ir[5:0] == 6'b110110)             // HALT (LD hl, hl)
                         d.opcode = OP_HALT;
                     else if (ir[5:3] == 3'd6) begin       // LD [HL], rs
-                        //r16 = R16_HL;
-                        d.opcode = OP_LD_HL_R8;
+                        d.addr_sel = ADR_HL;
+                        d.opcode   = OP_LD_MEM_R8;
                     end else if (ir[2:0] == 3'd6) begin   // LD rd, [HL]
-                        //r16 = R16_HL; 
                         d.dst_r8  = wrregsel_t'(ir[5:3]);
-                        d.src2_r8 = OP_Z;       
-                        d.opcode  = OP_ALU8_HL;
+                        d.src2_r8 = OP_Z;  
+                        d.addr_sel = ADR_HL;   
+                        d.opcode  = OP_ALU8_MEM;
                     end else begin                        // LD rd, rs
                         d.dst_r8 = wrregsel_t'(ir[5:3]);
                         d.opcode = OP_ALU8;
@@ -89,9 +123,9 @@ module gb_decode
                     d.flags_mask = 4'b1111;
 
                     if (ir[2:0] == 3'd6) begin                     // ALU8 A, [HL]
-                        //r16 = R16_HL
+                        d.addr_sel = ADR_HL;
                         d.src2_r8 = OP_Z;
-                        d.opcode = OP_ALU8_HL;
+                        d.opcode = OP_ALU8_MEM;
                     end else begin                                 // ALU8 A, rs                   
                         d.src2_r8 = opsel_t'(ir[2:0]);
                         d.opcode = OP_ALU8;
@@ -99,7 +133,7 @@ module gb_decode
                 end
 
                 /* Block 3 */
-                8'b11???110: begin                      // ADD A, imm
+                8'b11???110: begin                      // ALU A, imm
                     d.alu_op = aluop_t'(ir[5:3]);
                     d.flags_mask = 4'b1111;
                     if (ir[5:3] == 3'd7) d.dst_r8 = WR_NONE;   

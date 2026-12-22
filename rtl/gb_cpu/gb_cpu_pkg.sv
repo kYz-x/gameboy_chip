@@ -44,7 +44,7 @@ package gb_cpu_pkg;
     } opsel_t;
 
     typedef enum logic [3:0] {
-        ADR_PC, ADR_SP, ADR_BC, ADR_DE,
+        ADR_BC, ADR_DE, ADR_PC, ADR_SP, 
         ADR_HL, ADR_PCH, ADR_PCL, ADR_AF,
         ADR_WZ, ADR_FF_C, ADR_FF_Z, ADR_ZERO
     } addrsel_t;
@@ -90,9 +90,9 @@ package gb_cpu_pkg;
         OP_EI,
         OP_DI,
         OP_HALT,
-        OP_LD_HL_R8,
+        OP_LD_MEM_R8,
         OP_LD_HL_IMM,
-        OP_ALU8_HL,
+        OP_ALU8_MEM,
         OP_ALU8,
         OP_ALU_IMM
     } opcode_t;
@@ -136,6 +136,9 @@ package gb_cpu_pkg;
         aluop_t     alu_op;
         logic [3:0] flags_mask;
         logic       clr_z;
+        addrsel_t   addr_sel;
+        iduop_t     idu_op;
+        wridudst_t  wr_idu_dst;
         opcode_t    opcode;
     } dec_sig_t; 
  
