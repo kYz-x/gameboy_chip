@@ -1,0 +1,12 @@
+# Opcodes that 'make sst' tests: add each one when the CPU implements it.
+# Written by Claude.
+# Hex values or ranges. CB-prefixed opcodes are written cb00 to cbff.
+# HALT (76) and STOP (10) cannot be listed: the suite does not describe them usefully.
+
+00                          # NOP
+07 0f 17 1f                 # RLCA RRCA RLA RRA
+27 2f 37 3f                 # DAA CPL SCF CCF
+40-75 77-7f                 # LD r,r   LD r,[HL]   LD [HL],r
+80-bf                       # ALU A,r   ALU A,[HL]
+c6 ce d6 de e6 ee f6 fe     # ALU A,n
+f3 fb                       # DI EI
