@@ -3,6 +3,9 @@
 #   make test DUT_NAME=gb_irq        lint and test one module
 #   make run  DUT_NAME=gb_irq        simulate one module
 #   make run-x DUT_NAME=gb_irq       simulate one module with every 'x forced to 1
+#   make sst                         run SingleStepTests on gb_cpu, for the opcodes in
+#                                    tb/gb_cpu_sst_opcodes.txt
+#   make sst OPS="06 80-87"          same, for these opcodes only
 ifdef DUT
 $(error Unknown variable DUT: use DUT_NAME=$(DUT))
 endif
@@ -57,7 +60,7 @@ UNTESTED := $(filter-out $(TESTED),$(MODULES))
 SOURCED  := $(strip $(foreach m,$(MODULES),$(if $(shell grep -s '^module' $(RTL_DIR)/$(m).sv),$(m))))
 .DEFAULT_GOAL := all
 
-.PHONY: all compile test-all lint model-check vectors test-vec test schematic synth clean run run-x
+.PHONY: all compile test-all lint model-check vectors test-vec test schematic synth clean run run-x sst
 
 all: compile
 
@@ -126,6 +129,28 @@ $(VEC_TB): $(RTL_FILES) tb/$(DUT_NAME)_vec_tb.cpp
 
 test-vec: $(VEC_TB) $(VEC)
 	$(VEC_TB) $(VEC)
+
+# --- SingleStepTests on gb_cpu (random cases per opcode, checked on every bus cycle) ---
+# Runs twice, with 'x as 0 then as 1: a result that depends on an 'x fails one of them.
+SST_DIR   ?= ../goldenboy/tests/data/sm83/v1
+OPS       ?=
+SST_BUILD := build/gb_cpu/sst
+SST_RTL   := $(addprefix $(RTL_DIR)/,$(gb_cpu_FILES)) tb/gb_cpu_sst_top.sv
+
+$(SST_BUILD)/x%/gb_cpu_sst: $(SST_RTL) tb/gb_cpu_sst.cpp
+	mkdir -p $(dir $@)
+	verilator --cc --exe --build --assert -j 0 -Wall --Wno-UNUSED --Wno-MULTIDRIVEN --x-assign $* \
+	    --top-module gb_cpu_sst_top -CFLAGS "-O2 -DVL_USER_STOP" \
+	    -Mdir $(dir $@) -o gb_cpu_sst $(SST_RTL) $(CURDIR)/tb/gb_cpu_sst.cpp
+
+sst: $(SST_BUILD)/x0/gb_cpu_sst $(SST_BUILD)/x1/gb_cpu_sst
+	@test -d "$(SST_DIR)" || { echo "no test data in $(SST_DIR): run scripts/fetch_tests.sh in goldenboy, or set SST_DIR"; exit 1; }
+	@status=0; \
+	for x in 0 1; do \
+	    echo "=== 'x = $$x"; \
+	    $(SST_BUILD)/x$$x/gb_cpu_sst "$(SST_DIR)" tb/gb_cpu_sst_opcodes.txt $(OPS) || status=1; \
+	done; \
+	exit $$status
 
 test: $(TEST_STEPS)
 	@echo "$(DUT_NAME): ran $(TEST_STEPS)"
