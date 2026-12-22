@@ -143,6 +143,19 @@ module gb_decode
                     d.opcode = OP_ALU_IMM;
                 end
 
+                8'b111?0010: begin
+                    d.addr_sel = ADR_FF_C;
+                    if (ir[4]) begin                    // ldh a, [c]
+                        d.src2_r8 = OP_Z;
+                        d.dst_r8  = WR_A;
+                        d.opcode  = OP_ALU8_MEM;
+                    end else begin                      // ldh [c], a 
+                        d.src2_r8 = OP_A;
+                        d.opcode = OP_LD_MEM_R8;
+                    end
+                end
+
+
                 8'b11111011: d.opcode = OP_EI;
                 
                 8'b11110011: d.opcode = OP_DI;
