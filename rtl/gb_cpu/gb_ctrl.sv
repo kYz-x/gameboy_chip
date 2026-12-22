@@ -60,6 +60,7 @@ module gb_ctrl
         cs.wr_idu_dst     = IDU_NONE;
         cs.addr_val       = '0;
         cs.cb_mode        = '0;
+        cs.clr_z          = '0;
         alu_op            = ALU_ADD;
         idu_op            = IDU_OP_OFF;
         m_step_next       = '0;
@@ -190,7 +191,7 @@ module gb_ctrl
             OP_HALT: do_fetch = 1'b1;       // TODO
 
 
-            default : assert(0) $error("invalid family: %h", d.opcode);
+            default : assert(0) else $error("invalid family: %h", d.opcode);
         endcase
 
         /* ALU operation requested */
@@ -199,6 +200,7 @@ module gb_ctrl
             cs.wr_reg_sel = d.dst_r8;
             cs.op1_sel    = d.src1_r8;
             cs.op2_sel    = d.src2_r8;
+            cs.clr_z      = d.clr_z;
             cs.flags_mask = d.flags_mask;
         end
 

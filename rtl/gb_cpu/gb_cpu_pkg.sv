@@ -119,6 +119,7 @@ package gb_cpu_pkg;
         wrregsel_t   wr_reg_sel;
         wrbusdst_t   wr_bus_dst;
         logic [3:0]  flags_mask;
+        logic        clr_z;
         busrw_t      bus_rw;
         wrr16sel_t   wr_r16_sel;
         logic        wr_pc_addr;
@@ -133,6 +134,7 @@ package gb_cpu_pkg;
         wrregsel_t  dst_r8;
         aluop_t     alu_op;
         logic [3:0] flags_mask;
+        logic       clr_z;
         opcode_t    opcode;
     } dec_sig_t; 
  

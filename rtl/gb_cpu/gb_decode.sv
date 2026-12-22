@@ -14,6 +14,7 @@ module gb_decode
         d.alu_op = ALU_ADD;
         d.flags_mask = '0;
         d.opcode = OP_NOP;
+        d.clr_z = '0;
 
         if (!cb_mode)
             unique casez(ir) 
@@ -28,12 +29,12 @@ module gb_decode
                 8'b00???111: begin         
                     d.src1_r8 = OP_A;
                     d.opcode = OP_ALU8;
+                    d.flags_mask = 4'b1111; 
                     if (!ir[5]) begin                        // RLCA, RRCA, RLA, RRA (Set Z = 0 here)
-                        d.flags_mask = 4'b0111;      
+                        d.clr_z = 1'b1;      
                         d.alu_op = aluop_t'({3'b010, ir[4:3]});      
                         d.dst_r8 = WR_A;        
                     end else begin
-                        d.flags_mask = 4'b1111; 
                         if(ir[4:3] == 2'b0) begin                // DAA, CPL, SCF, CCF (Thanks CISC)
                             d.alu_op = ALU_DAA;
                             d.dst_r8 = WR_A;
@@ -104,7 +105,7 @@ module gb_decode
                 8'b11110011: d.opcode = OP_DI;
                 
 
-                default: assert(0) $error("invalid opcode: %08h", ir);
+                default: assert(0) else $error("invalid opcode: %08h", ir);
             endcase
     end
 

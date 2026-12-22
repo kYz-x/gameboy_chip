@@ -59,7 +59,7 @@ module gb_alu
                 {z_out, n_out, h_out, c_out} = {z_in, 1'b1, 1'b1, c_in};
             end
 
-            /* Rotate and Shift Operations */         //TODO: don't forget to implement the zero flag set to zero for accumulator operations in the sequencer
+            /* Rotate and Shift Operations */        
             ALU_RLC, ALU_RRC, ALU_RL, ALU_RR, ALU_SLA, ALU_SRA, ALU_SRL: begin
                 left = (op == ALU_RLC) | (op == ALU_RL) | (op == ALU_SLA);                                // is it a left rotation or shift operation?
                 unique case (op)

@@ -69,7 +69,8 @@ module gb_reg_file
                 WR_NONE: ;
                 default: assert(0) else $error("illegal wr_reg_sel: %0d", cs.wr_reg_sel); 
             endcase
-            rf.f <= {(rf.f[7:4] & ~cs.flags_mask) | (flags_in & cs.flags_mask), 4'b0};       // set flags only if mask is set
+            
+            rf.f <= {(rf.f[7:4] & ~cs.flags_mask[3:0]) | (flags_in[3:0] & cs.flags_mask[3:0]), 4'b0} & {~cs.clr_z, 7'b1111111};       // set flags only if mask is set, reset z if requested
 
             /* 16-bit Register <== WZ (Priority 4) */
             unique case (cs.wr_r16_sel) 
