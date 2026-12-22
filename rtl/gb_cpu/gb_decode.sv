@@ -25,12 +25,21 @@ module gb_decode
                 // 8'b00???0001:                               // ld r16, imm16
                 //     opcode = OP_LD_R16_IM16
 
+                8'b00???110: begin                 
+                    if (ir[5:3] == 3'd6) begin                       // ld [HL], imm8
+                        d.opcode = OP_LD_HL_IMM;
+                    end else begin
+                        d.dst_r8  = wrregsel_t'(ir[5:3]);
+                        d.src2_r8 = OP_Z;                            // Used to store imm               
+                        d.opcode  = OP_ALU_IMM;
+                    end
+                end
 
                 8'b00???111: begin         
                     d.src1_r8 = OP_A;
                     d.opcode = OP_ALU8;
                     d.flags_mask = 4'b1111; 
-                    if (!ir[5]) begin                        // RLCA, RRCA, RLA, RRA (Set Z = 0 here)
+                    if (!ir[5]) begin                            // RLCA, RRCA, RLA, RRA (Set Z = 0 here)
                         d.clr_z = 1'b1;      
                         d.alu_op = aluop_t'({3'b010, ir[4:3]});      
                         d.dst_r8 = WR_A;        

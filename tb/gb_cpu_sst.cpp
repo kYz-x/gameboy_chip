@@ -10,8 +10,8 @@
 // 0. The DUT's last M-cycle is not in the suite: it must fetch from the expected final PC,
 // and the registers are compared after it.
 //
-// Skipped (and counted): cases that access FF0F or FFFF. The suite sees plain RAM there, the
-// DUT has the real IF and IE registers.
+// Skipped (and counted): cases that access FF0F or FFFF, including the overlapped fetch. The
+// suite sees plain RAM there, the DUT has the real IF and IE registers.
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
@@ -258,6 +258,8 @@ void add_opcodes(std::vector<unsigned>& ops, const std::string& token) {
 }
 
 bool touches_irq_regs(const Json& test) {
+    const long next_pc = test.obj.at("final")["pc"];
+    if (next_pc == 0xffff || next_pc == 0xff0f) return true;
     for (const Json& c : test.obj.at("cycles").arr)
         if (c.arr[2].str[0] == 'r' || c.arr[2].str[1] == 'w')
             if (c.arr[0].num == 0xffff || c.arr[0].num == 0xff0f) return true;

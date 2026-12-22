@@ -166,6 +166,30 @@ module gb_ctrl
                 end
             end
 
+            OP_LD_HL_IMM: 
+                unique case (m_step)                     // Z <- mem[PC], PC <- PC + 1
+                    4'd0: begin
+                        cs.addr_sel   = ADR_PC;
+                        cs.wr_bus_dst = BUS_Z;
+                        cs.bus_rw     = BUS_READ;
+                        cs.wr_idu_dst = IDU_PC;
+                        idu_op        = IDU_OP_INC;
+                        m_step_next   = 4'd1;
+                    end
+                    
+                    4'd1: begin                           // mem[HL] <- Z
+                        cs.addr_sel   = ADR_HL;
+                        cs.data_sel   = DAT_Z;
+                        cs.bus_rw     = BUS_WRITE;
+                        m_step_next   = 4'd2;
+                    end
+
+                    4'd2: begin                           // Fetch
+                        do_fetch = 1'b1;
+                    end
+                    default: assert(0) else $error ("wrong value of m_step: %d", m_step);
+                endcase
+
             OP_LD_HL_R8: begin
                 if (m_step == '0) begin                   // mem[HL] <- r8
                     cs.addr_sel   = ADR_HL;
