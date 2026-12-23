@@ -104,7 +104,8 @@ package gb_cpu_pkg;
         OP_LD_MEM_IM16_SP,
         OP_PUSH,
         OP_POP,
-        OP_LD_HL_SP_E
+        OP_LD_HL_SP_E,
+        OP_ALU8_MEM_2_MEM
     } opcode_t;
 
     /* ---- Control / bus types ---- */

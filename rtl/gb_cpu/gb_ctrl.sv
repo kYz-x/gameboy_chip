@@ -155,6 +155,26 @@ module gb_ctrl
                 end
             end
 
+            OP_ALU8_MEM_2_MEM: begin
+                unique case (m_step)
+                    4'd0: begin                          // Z <- mem[r16]
+                        cs.addr_sel   = d.addr_sel;
+                        cs.bus_rw     = BUS_READ;
+                        cs.wr_bus_dst = BUS_Z;
+                        m_step_next   = 4'd1;
+                    end        
+                    4'd1: begin                          // mem[r16] <- Z op src2
+                        cs.addr_sel   = d.addr_sel;
+                        do_alu        = 1'b1;
+                        cs.data_sel   = DAT_ALU;
+                        cs.bus_rw     = BUS_WRITE;
+                        m_step_next   = 4'd2;
+                    end
+                    4'd2: do_fetch    = 1'b1;
+                    default: assert(0) else $error ("wrong value of m_step: %d", m_step);
+                endcase
+            end
+
             OP_ALU_IM8: begin
                 if (m_step == '0) begin                   // Z <- mem[PC], PC <- PC + 1
                     do_load_im8   = 1'b1;

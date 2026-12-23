@@ -9,6 +9,9 @@
 02 12 22 32                 # LD [BC],A   LD [DE],A   LD [HL+],A   LD [HL-],A
 0a 1a 2a 3a                 # LD A,[BC]   LD A,[DE]   LD A,[HL+]   LD A,[HL-]
 06 0e 16 1e 26 2e 36 3e     # LD r,n   LD [HL],n
+04 05 0c 0d 14 15 1c 1d     # INC r   DEC r   (B C D E)
+24 25 2c 2d 3c 3d           # INC r   DEC r   (H L A)
+34 35                       # INC [HL]   DEC [HL]
 07 0f 17 1f                 # RLCA RRCA RLA RRA
 27 2f 37 3f                 # DAA CPL SCF CCF
 40-75 77-7f                 # LD r,r   LD r,[HL]   LD [HL],r
