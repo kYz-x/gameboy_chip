@@ -156,16 +156,14 @@ module gb_decode
                     end
                 end
 
-                8'b111?0000: begin
-                    d.addr_sel = ADR_FF_Z;
+                8'b111?0000: 
                     if (ir[4]) begin                   // ldh a, [imm8]
                         d.src2_r8 = OP_Z;
                         d.dst_r8  = WR_A;
                         d.opcode  = OP_LDH_A_MEM_IM8;
                     end else begin                     // ldh [im8], a 
                         d.opcode = OP_LDH_MEM_IM8_A;
-                    end     
-                end         
+                    end              
 
                 8'b111?1010: begin
                     d.addr_sel = ADR_WZ;

@@ -208,7 +208,7 @@ module gb_ctrl
                     end
 
                     4'd1: begin
-                        cs.addr_sel   = d.addr_sel;       // Z <- mem[FF00+Z]
+                        cs.addr_sel   = ADR_FF_Z;         // Z <- mem[FF00+Z]
                         cs.wr_bus_dst = BUS_Z;
                         cs.bus_rw     = BUS_READ;
                         m_step_next   = 4'd2;
@@ -229,7 +229,7 @@ module gb_ctrl
                     end
 
                     4'd1: begin
-                        cs.addr_sel   = d.addr_sel;       // mem[FF00+Z] <- A
+                        cs.addr_sel   = ADR_FF_Z;         // mem[FF00+Z] <- A
                         cs.data_sel   = DAT_A;
                         cs.bus_rw     = BUS_WRITE;
                         m_step_next   = 4'd2;
@@ -255,7 +255,7 @@ module gb_ctrl
                     end
 
                     4'd2: begin                            // Z <- mem[WZ]
-                        cs.addr_sel   = d.addr_sel;  
+                        cs.addr_sel   = ADR_WZ;  
                         cs.wr_bus_dst = BUS_Z;
                         cs.bus_rw     = BUS_READ;
                         m_step_next   = 4'd3;
@@ -282,7 +282,7 @@ module gb_ctrl
                     end
 
                     4'd2: begin                            // mem[WZ] <- A
-                        cs.addr_sel   = d.addr_sel;  
+                        cs.addr_sel   = ADR_WZ;  
                         cs.data_sel   = DAT_A;
                         cs.bus_rw     = BUS_WRITE;
                         m_step_next   = 4'd3;
