@@ -190,7 +190,7 @@ module gb_ctrl
                 if (m_step == '0) begin                   // mem[r16mem] <- r8
                     cs.addr_sel   = d.addr_sel;
                     cs.wr_idu_dst = d.wr_idu_dst;
-                    cs.data_sel   = datasel_t'(d.src2_r8);
+                    cs.data_sel   = d.data_lo;
                     cs.bus_rw     = BUS_WRITE;
                     idu_op        = d.idu_op;
                     m_step_next   = 4'b1;
@@ -347,6 +347,58 @@ module gb_ctrl
                     4'd4: do_fetch      = 1'b1;
                     default : assert(0) else $error("wrong value of m_step: %d", m_step);
                 endcase
+
+            OP_PUSH:
+                unique case (m_step)
+                    4'd0: begin                       // SP <- SP - 1 
+                        cs.addr_sel   = ADR_SP;
+                        cs.wr_idu_dst = IDU_SP;
+                        idu_op        = IDU_OP_DEC;
+                        m_step_next   = 4'd1;
+                    end
+                    4'd1: begin                       // mem[SP] <- msb(r16), SP <- SP - 1 
+                        cs.addr_sel   = ADR_SP;
+                        cs.wr_idu_dst = IDU_SP;
+                        cs.data_sel   = d.data_hi;
+                        cs.bus_rw     = BUS_WRITE;
+                        idu_op        = IDU_OP_DEC;
+                        m_step_next   = 4'd2;
+                    end
+                    4'd2: begin                       // mem[SP] <- lsb(r16)
+                        cs.addr_sel   = ADR_SP;
+                        cs.data_sel   = d.data_lo;
+                        cs.bus_rw     = BUS_WRITE;
+                        m_step_next   = 4'd3;
+                    end
+                    4'd3: do_fetch      = 1'b1;       
+                    default : assert(0) else $error("wrong value of m_step: %d", m_step);
+                endcase
+
+            OP_POP:
+                unique case (m_step)
+                    4'd0: begin                       // Z <- mem[SP], SP <- SP + 1 
+                        cs.addr_sel   = ADR_SP;
+                        cs.wr_bus_dst = BUS_Z;
+                        cs.bus_rw     = BUS_READ;
+                        cs.wr_idu_dst = IDU_SP;
+                        idu_op        = IDU_OP_INC;
+                        m_step_next   = 4'd1;
+                    end
+                    4'd1: begin                       // W <- mem[SP], SP <- SP + 1 
+                        cs.addr_sel   = ADR_SP;
+                        cs.wr_bus_dst = BUS_W;
+                        cs.bus_rw     = BUS_READ;
+                        cs.wr_idu_dst = IDU_SP;
+                        idu_op        = IDU_OP_INC;
+                        m_step_next   = 4'd2;
+                    end
+                    4'd2: begin                       // r16 <- WZ, Fetch
+                        cs.wr_r16_sel = d.dst_r16;
+                        do_fetch      = 1'b1;  
+                    end
+                    default : assert(0) else $error("wrong value of m_step: %d", m_step);
+                endcase
+
 
             OP_EI: begin
                 ime_next = 1'b1;

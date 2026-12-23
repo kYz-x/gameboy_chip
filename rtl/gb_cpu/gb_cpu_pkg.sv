@@ -51,9 +51,9 @@ package gb_cpu_pkg;
 
     typedef enum logic [3:0] {          // data_sel: what goes on the data bus
         DAT_B, DAT_C, DAT_D, DAT_E,
-        DAT_H, DAT_L, DAT_A=4'h7, DAT_Z,
+        DAT_H, DAT_L, DAT_A=4'h7, DAT_F, DAT_Z,
         DAT_SPH, DAT_SPL, DAT_PCH, DAT_PCL,
-        DAT_F, DAT_ALU, DAT_ZERO
+        DAT_ALU, DAT_ZERO
     } datasel_t;
 
     typedef enum logic [3:0] {          // wr_reg_sel: 8-bit write target
@@ -101,7 +101,9 @@ package gb_cpu_pkg;
         OP_LD_MEM_IM16_A,
         OP_LD_R16_IM16,
         OP_LD_SP_HL,
-        OP_LD_MEM_IM16_SP
+        OP_LD_MEM_IM16_SP,
+        OP_PUSH,
+        OP_POP
     } opcode_t;
 
     /* ---- Control / bus types ---- */
@@ -141,6 +143,8 @@ package gb_cpu_pkg;
         opsel_t     src2_r8;
         wrregsel_t  dst_r8;
         wrr16sel_t  dst_r16;
+        datasel_t   data_hi;
+        datasel_t   data_lo;
         aluop_t     alu_op;
         logic [3:0] flags_mask;
         logic       clr_z;

@@ -19,6 +19,8 @@ module gb_decode
         d.idu_op = IDU_OP_OFF;
         d.wr_idu_dst = IDU_NONE;
         d.dst_r16 = R16_NONE;
+        d.data_hi = DAT_ZERO;
+        d.data_lo = DAT_ZERO;
 
 
         if (!cb_mode)
@@ -53,8 +55,8 @@ module gb_decode
                         d.dst_r8 = WR_A;
                         d.opcode = OP_ALU8_MEM;
                     end else begin                      // ld [rr], A
-                        d.src2_r8 = OP_A;
-                        d.opcode = OP_LD_MEM_R8;
+                        d.data_lo = DAT_A;
+                        d.opcode  = OP_LD_MEM_R8;
                     end
                 end
 
@@ -103,6 +105,7 @@ module gb_decode
                         d.opcode = OP_HALT;
                     else if (ir[5:3] == 3'd6) begin       // LD [HL], rs
                         d.addr_sel = ADR_HL;
+                        d.data_lo  = datasel_t'(ir[2:0]); 
                         d.opcode   = OP_LD_MEM_R8;
                     end else if (ir[2:0] == 3'd6) begin   // LD rd, [HL]
                         d.dst_r8  = wrregsel_t'(ir[5:3]);
@@ -144,6 +147,32 @@ module gb_decode
                     d.opcode = OP_ALU_IM8;
                 end
 
+                8'b11??0?01: begin                               // PUSH, POP
+                    d.opcode  = (ir[2]) ? OP_PUSH : OP_POP;
+
+                    if (ir[5:4] == 2'b11) d.dst_r16 = R16_AF;    // in this coding 3 means AF not SP.
+                    else d.dst_r16 = wrr16sel_t'(ir[5:4]);        
+
+                    unique case (ir[5:4])
+                        2'd0: begin
+                            d.data_hi = DAT_B;
+                            d.data_lo = DAT_C;
+                        end
+                        2'd1: begin
+                            d.data_hi = DAT_D;
+                            d.data_lo = DAT_E;
+                        end
+                        2'd2: begin
+                            d.data_hi = DAT_H;
+                            d.data_lo = DAT_L;
+                        end
+                        2'd3: begin
+                            d.data_hi = DAT_A;
+                            d.data_lo = DAT_F;
+                        end
+                    endcase
+                end
+
                 8'b111?0010: begin
                     d.addr_sel = ADR_FF_C;
                     if (ir[4]) begin                    // ldh a, [c]
@@ -151,8 +180,8 @@ module gb_decode
                         d.dst_r8  = WR_A;
                         d.opcode  = OP_ALU8_MEM;
                     end else begin                      // ldh [c], a 
-                        d.src2_r8 = OP_A;
-                        d.opcode = OP_LD_MEM_R8;
+                        d.data_lo = DAT_A;
+                        d.opcode  = OP_LD_MEM_R8;
                     end
                 end
 
@@ -166,7 +195,6 @@ module gb_decode
                     end              
 
                 8'b111?1010: begin
-                    d.addr_sel = ADR_WZ;
                     if (ir[4]) begin                   // ld a, [imm16]
                         d.src2_r8 = OP_Z;
                         d.dst_r8  = WR_A;
