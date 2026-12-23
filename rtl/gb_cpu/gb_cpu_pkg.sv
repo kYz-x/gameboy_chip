@@ -36,11 +36,11 @@ package gb_cpu_pkg;
 
 
     /* Select Values */
-    typedef enum logic [3:0] {
+    typedef enum logic [4:0] {
         OP_B, OP_C, OP_D, OP_E,
-        OP_H, OP_L, OP_A=4'h7, OP_Z, 
+        OP_H, OP_L, OP_A=5'h7, OP_Z, 
         OP_W, OP_SPH, OP_SPL, OP_PCL,
-        OP_IR53, OP_ADJ, OP_ZERO
+        OP_IR53, OP_ADJ, OP_ADJ_OLD, OP_ZERO
     } opsel_t;
 
     typedef enum logic [3:0] {
@@ -106,7 +106,8 @@ package gb_cpu_pkg;
         OP_POP,
         OP_LD_HL_SP_E,
         OP_ALU8_MEM_2_MEM,
-        OP_ADD_HL_R16
+        OP_ADD_HL_R16,
+        OP_ADD_SP_IM8
     } opcode_t;
 
     /* ---- Control / bus types ---- */
@@ -167,7 +168,8 @@ package gb_cpu_pkg;
     /* verilator lint_off UNUSEDSIGNAL */   // opsel reads only some rf fields
     function automatic logic [7:0] opsel (     // op*_sel selection
         input opsel_t   sel,
-        input reg_file_t  rf
+        input reg_file_t  rf, 
+        input logic z_sign_old
     );
         unique case (sel)
             OP_A:    return rf.a;
@@ -184,6 +186,7 @@ package gb_cpu_pkg;
             OP_PCL:  return rf.pc[7:0];
             OP_IR53: return {5'b0, rf.ir[5:3]};
             OP_ADJ:  return (rf.z[7]) ? 8'hFF : '0;
+            OP_ADJ_OLD: return (z_sign_old) ? 8'hFF : '0;
             OP_ZERO: return '0;
             default: return 'x;
         endcase

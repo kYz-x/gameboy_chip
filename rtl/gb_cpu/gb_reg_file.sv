@@ -35,14 +35,15 @@ module gb_reg_file
 
     reg_file_t rf;
     logic [7:0] spl, sph, pcl, pch;
+    logic z_sign_old;
 
     assign spl = rf.sp[7:0];
     assign sph = rf.sp[15:8];
     assign pcl = rf.pc[7:0];
     assign pch = rf.pc[15:8];
 
-    assign op1 = opsel(cs.op1_sel, rf);
-    assign op2 = opsel(cs.op2_sel, rf);
+    assign op1 = opsel(cs.op1_sel, rf, z_sign_old);
+    assign op2 = opsel(cs.op2_sel, rf, z_sign_old);
     assign flags_out = rf.f[7:4];          // To ALU
     assign flags     = rf.f[7:4];          // To Controller
     assign ir        = rf.ir;
@@ -53,8 +54,11 @@ module gb_reg_file
     /* Register File */ 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            rf <= '0;
+            rf         <= '0;
+            z_sign_old <= '0;
         end else if (mcycle_en) begin
+            z_sign_old <= rf.z[7];                                   // Keeping old 1 cycle old Z sign for "add sp im8" instruction
+
             /* 8-bit Register <== ALU Result (Priority 5) */
             unique case (cs.wr_reg_sel) 
                 WR_B: rf.b <= res;

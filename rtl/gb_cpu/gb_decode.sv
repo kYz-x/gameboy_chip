@@ -261,6 +261,16 @@ module gb_decode
                     end     
                 end      
 
+                8'b11101000: begin                     // add sp, e
+                    d.opcode     = OP_ADD_SP_IM8;
+                    d.alu_op     = ALU_ADC;
+                    d.dst_r8     = WR_W;
+                    d.src1_r8    = OP_SPH;
+                    d.src2_r8    = OP_ADJ_OLD;
+                    d.clr_z      = 1'b1;
+                    d.flags_mask = 4'b1100;
+                end
+
                 8'b11111000: begin                     // ld hl, sp+e
                     d.opcode     = OP_LD_HL_SP_E;
                     d.alu_op     = ALU_ADC;

@@ -237,22 +237,23 @@ module gb_reg_file_tb
             OP_PCL:  return m_pc[7:0];
             OP_IR53: return {5'b0, m_ir[5:3]};
             OP_ADJ:  return m_wz[7] ? 8'hFF : 8'h00;     // sign of Z, extended
+            OP_ADJ_OLD: return m_wz[7] ? 8'hFF : 8'h00;  // same, once Z has been stable for an M-cycle
             default: return 8'h00;
         endcase
     endfunction
 
     task automatic test_selects();
         load_distinct();
+        step();                                              // Z stable: OP_ADJ_OLD = OP_ADJ
 
         /* op1 and op2 walk in opposite directions, so they differ */
         for (int k = 0; k <= int'(OP_ZERO); k++) begin
-            if (opsel_t'(k).name() == "" || opsel_t'(int'(OP_ZERO) - k).name() == "")
-                continue;                                    // encoding gap (6: [HL] slot)
             cs.op1_sel = opsel_t'(k);
             cs.op2_sel = opsel_t'(int'(OP_ZERO) - k);
             #1;
-            check8("op1", op1, exp_operand(cs.op1_sel));
-            check8("op2", op2, exp_operand(cs.op2_sel));
+            /* 6 is an encoding gap ([HL] slot): skip only the operand that selects it */
+            if (cs.op1_sel.name() != "") check8("op1", op1, exp_operand(cs.op1_sel));
+            if (cs.op2_sel.name() != "") check8("op2", op2, exp_operand(cs.op2_sel));
         end
 
         res = 8'h6E;
@@ -285,6 +286,44 @@ module gb_reg_file_tb
             check8("bus_rw", {6'b0, bo.rw}, 8'(k));
         end
         idle();
+    endtask
+
+    task automatic check_adj(input string when_, input logic now, input logic old);
+        cs.op1_sel = OP_ADJ;
+        cs.op2_sel = OP_ADJ_OLD;
+        #1;
+        check8({"OP_ADJ ", when_},     op1, {8{now}});
+        check8({"OP_ADJ_OLD ", when_}, op2, {8{old}});
+        cs.op1_sel = OP_ADJ_OLD;
+        cs.op2_sel = OP_ADJ;
+        #1;
+        check8({"OP_ADJ_OLD ", when_}, op1, {8{old}});
+        check8({"OP_ADJ ", when_},     op2, {8{now}});
+    endtask
+
+    /* ADD SP,e: the ALU overwrites Z (e) with the low byte, OP_ADJ_OLD must still give the
+       sign of e. All four sign pairs. (Claude) */
+    task automatic test_adj();
+        logic e_neg, r_neg;
+        for (int k = 0; k < 4; k++) begin
+            {e_neg, r_neg} = 2'(k);
+            load_wz({8'h12, e_neg, 7'h15});                  // Z <- e, from the bus
+            cs.wr_reg_sel = WR_Z;                            // Z <- result, from the ALU
+            res           = {r_neg, 7'h2A};
+            step();
+            m_wz[7:0]     = res;
+            check_adj("after Z is overwritten", r_neg, e_neg);
+
+            mcycle_en = 1'b0;                                // between M-cycles: held
+            repeat (3) step();
+            check_adj("while mcycle_en = 0", r_neg, e_neg);
+            mcycle_en = 1'b1;
+
+            step();                                          // one M-cycle later: sign of the new Z
+            check_adj("one M-cycle later", r_neg, r_neg);
+        end
+        idle();
+        check_all();
     endtask
 
     /* z_sign is the sign of Z; carry is the ALU's C flag, flags_in = {Z,N,H,C} */
@@ -370,6 +409,7 @@ module gb_reg_file_tb
         test_pc_vector();  $display("PC vector    ok");
         test_flags();      $display("flags_mask   ok");
         test_selects();    $display("selects      ok");
+        test_adj();
         /* last: $error stops the run */
         test_status();     $display("status       ok");
 
