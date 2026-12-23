@@ -61,11 +61,11 @@ module gb_decode
 
                 8'b00???110: begin                 
                     if (ir[5:3] == 3'd6) begin                       // ld [HL], imm8
-                        d.opcode = OP_LD_HL_IMM;
+                        d.opcode = OP_LD_HL_IM8;
                     end else begin
                         d.dst_r8  = wrregsel_t'(ir[5:3]);
                         d.src2_r8 = OP_Z;                            // Used to store imm               
-                        d.opcode  = OP_ALU_IMM;
+                        d.opcode  = OP_ALU_IM8;
                     end
                 end
 
@@ -140,7 +140,7 @@ module gb_decode
                     else d.dst_r8 = WR_A;      
                     d.src1_r8 = OP_A;
                     d.src2_r8 = OP_Z;                   // Used to store imm               
-                    d.opcode = OP_ALU_IMM;
+                    d.opcode = OP_ALU_IM8;
                 end
 
                 8'b111?0010: begin
@@ -155,6 +155,27 @@ module gb_decode
                     end
                 end
 
+                8'b111?0000: begin
+                    d.addr_sel = ADR_FF_Z;
+                    if (ir[4]) begin                   // ldh a, [imm8]
+                        d.src2_r8 = OP_Z;
+                        d.dst_r8  = WR_A;
+                        d.opcode  = OP_LDH_A_MEM_IM8;
+                    end else begin                     // ldh [im8], a 
+                        d.opcode = OP_LDH_MEM_IM8_A;
+                    end     
+                end         
+
+                8'b111?1010: begin
+                    d.addr_sel = ADR_WZ;
+                    if (ir[4]) begin                   // ld a, [imm16]
+                        d.src2_r8 = OP_Z;
+                        d.dst_r8  = WR_A;
+                        d.opcode  = OP_LD_A_MEM_IM16;
+                    end else begin                     // ld [im16], a 
+                        d.opcode = OP_LD_MEM_IM16_A;
+                    end     
+                end         
 
                 8'b11111011: d.opcode = OP_EI;
                 

@@ -27,7 +27,7 @@ module gb_ctrl
     output logic [4:0] alu_op
 );
     logic cb_mode, do_fetch, do_alu, ime, ime_next;
-    logic in_irq, in_irq_next;
+    logic in_irq, in_irq_next, do_load_im8, do_load_im16;
     dec_sig_t d;
     logic [3:0] m_step, m_step_next;
     opcode_t opcode;
@@ -69,6 +69,8 @@ module gb_ctrl
         ime_next          = ime;
         irq_ack           = '0;
         in_irq_next       = in_irq;
+        do_load_im8       = '0;
+        do_load_im16      = '0;
 
         unique case (opcode) 
             OP_IRQ: begin
@@ -153,13 +155,9 @@ module gb_ctrl
                 end
             end
 
-            OP_ALU_IMM: begin
+            OP_ALU_IM8: begin
                 if (m_step == '0) begin                   // Z <- mem[PC], PC <- PC + 1
-                    cs.addr_sel   = ADR_PC;
-                    cs.wr_bus_dst = BUS_Z;
-                    cs.bus_rw     = BUS_READ;
-                    cs.wr_idu_dst = IDU_PC;
-                    idu_op        = IDU_OP_INC;
+                    do_load_im8   = 1'b1;
                     m_step_next   = 4'b1;
 
                 end else begin                           // Alu, Fetch
@@ -168,14 +166,10 @@ module gb_ctrl
                 end
             end
 
-            OP_LD_HL_IMM: 
+            OP_LD_HL_IM8: 
                 unique case (m_step)                     // Z <- mem[PC], PC <- PC + 1
                     4'd0: begin
-                        cs.addr_sel   = ADR_PC;
-                        cs.wr_bus_dst = BUS_Z;
-                        cs.bus_rw     = BUS_READ;
-                        cs.wr_idu_dst = IDU_PC;
-                        idu_op        = IDU_OP_INC;
+                        do_load_im8   = 1'b1;
                         m_step_next   = 4'd1;
                     end
                     
@@ -206,6 +200,102 @@ module gb_ctrl
                 end
             end
 
+            OP_LDH_A_MEM_IM8:                             // ldh A, [im8]
+                unique case (m_step)
+                    4'd0: begin                           // Z <- mem[PC], PC <- PC + 1
+                        do_load_im8 = 1'b1;
+                        m_step_next = 4'b1;
+                    end
+
+                    4'd1: begin
+                        cs.addr_sel   = d.addr_sel;       // Z <- mem[FF00+Z]
+                        cs.wr_bus_dst = BUS_Z;
+                        cs.bus_rw     = BUS_READ;
+                        m_step_next   = 4'd2;
+                    end
+
+                    4'd2: begin
+                        do_alu   = 1'b1;
+                        do_fetch = 1'b1;
+                    end
+                    default: assert(0) else $error ("wrong value of m_step: %d", m_step);
+                endcase
+            
+            OP_LDH_MEM_IM8_A: begin                       // ldh [im8], A
+                unique case (m_step)
+                    4'd0: begin                           // Z <- mem[PC], PC <- PC + 1
+                        do_load_im8 = 1'b1;
+                        m_step_next = 4'b1;
+                    end
+
+                    4'd1: begin
+                        cs.addr_sel   = d.addr_sel;       // mem[FF00+Z] <- A
+                        cs.data_sel   = DAT_A;
+                        cs.bus_rw     = BUS_WRITE;
+                        m_step_next   = 4'd2;
+                    end
+
+                    4'd2: begin
+                        do_fetch = 1'b1;
+                    end
+                    default: assert(0) else $error ("wrong value of m_step: %d", m_step);
+                endcase
+            end
+            
+            OP_LD_A_MEM_IM16:  begin                      // ld A, [im16]
+                unique case (m_step)
+                    4'd0: begin                           // Z <- mem[PC], PC <- PC + 1
+                        do_load_im8 = 1'b1;
+                        m_step_next = 4'b1;
+                    end
+
+                    4'd1: begin                            // W <- mem[PC], PC <- PC + 1
+                        do_load_im16 = 1'b1;
+                        m_step_next  = 4'd2;
+                    end
+
+                    4'd2: begin                            // Z <- mem[WZ]
+                        cs.addr_sel   = d.addr_sel;  
+                        cs.wr_bus_dst = BUS_Z;
+                        cs.bus_rw     = BUS_READ;
+                        m_step_next   = 4'd3;
+                    end
+
+                    4'd3: begin
+                        do_alu   = 1'b1;
+                        do_fetch = 1'b1;
+                    end
+                    default: assert(0) else $error ("wrong value of m_step: %d", m_step);
+                endcase
+            end
+            
+            OP_LD_MEM_IM16_A: begin                       // ld [im16], A
+                unique case (m_step)
+                    4'd0: begin                           // Z <- mem[PC], PC <- PC + 1
+                        do_load_im8 = 1'b1;
+                        m_step_next = 4'b1;
+                    end
+
+                    4'd1: begin                            // W <- mem[PC], PC <- PC + 1
+                        do_load_im16 = 1'b1;
+                        m_step_next  = 4'd2;
+                    end
+
+                    4'd2: begin                            // mem[WZ] <- A
+                        cs.addr_sel   = d.addr_sel;  
+                        cs.data_sel   = DAT_A;
+                        cs.bus_rw     = BUS_WRITE;
+                        m_step_next   = 4'd3;
+                    end
+
+                    4'd3: begin
+                        do_fetch = 1'b1;
+                    end
+                    default: assert(0) else $error ("wrong value of m_step: %d", m_step);
+                endcase
+
+            end
+
             OP_EI: begin
                 ime_next = 1'b1;
                 do_fetch = 1'b1;
@@ -230,6 +320,15 @@ module gb_ctrl
             cs.op2_sel    = d.src2_r8;
             cs.clr_z      = d.clr_z;
             cs.flags_mask = d.flags_mask;
+        end
+
+        /* Load Im8 or Im16requested */
+        if (do_load_im8 || do_load_im16) begin
+            cs.addr_sel   = ADR_PC;
+            cs.wr_idu_dst = IDU_PC;
+            idu_op        = IDU_OP_INC;
+            cs.bus_rw     = BUS_READ;
+            cs.wr_bus_dst = (do_load_im8) ? BUS_Z : BUS_W;
         end
 
         /* Fetch requested */

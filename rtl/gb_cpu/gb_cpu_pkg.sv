@@ -91,10 +91,14 @@ package gb_cpu_pkg;
         OP_DI,
         OP_HALT,
         OP_LD_MEM_R8,
-        OP_LD_HL_IMM,
+        OP_LD_HL_IM8,
         OP_ALU8_MEM,
         OP_ALU8,
-        OP_ALU_IMM
+        OP_ALU_IM8,
+        OP_LDH_A_MEM_IM8,
+        OP_LDH_MEM_IM8_A,
+        OP_LD_A_MEM_IM16,
+        OP_LD_MEM_IM16_A
     } opcode_t;
 
     /* ---- Control / bus types ---- */
