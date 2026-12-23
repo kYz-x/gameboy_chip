@@ -62,6 +62,19 @@ module gb_decode
 
                 8'b00001000: d.opcode = OP_LD_MEM_IM16_SP;           // ld [im16], sp
                    
+                8'b00???011: begin                                   // inc/dec r16
+                    d.opcode     = OP_LD_R16_IDU;
+                    d.addr_sel   = addrsel_t'(ir[5:4]);
+                    d.wr_idu_dst = wridudst_t'(ir[5:4]);
+
+                    if (ir[3]) begin
+                        d.idu_op = IDU_OP_DEC;
+                    end else begin
+                        d.idu_op = IDU_OP_INC;
+                    end
+
+                end
+                
                 8'b00???10?: begin                                   // inc/dec r8, inc/dec [HL]
                     d.flags_mask = 4'b1110;
 
@@ -236,7 +249,11 @@ module gb_decode
                     d.flags_mask = 4'b1100;
                 end
 
-                8'b11111001: d.opcode = OP_LD_SP_HL;   // ld sp, hl
+                8'b11111001: begin                     // ld sp, hl
+                    d.addr_sel   = ADR_HL;
+                    d.wr_idu_dst = IDU_SP;
+                    d.opcode     = OP_LD_R16_IDU;
+                end 
 
                 8'b11111011: d.opcode = OP_EI;
                 

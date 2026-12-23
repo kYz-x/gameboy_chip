@@ -44,8 +44,8 @@ package gb_cpu_pkg;
     } opsel_t;
 
     typedef enum logic [3:0] {
-        ADR_BC, ADR_DE, ADR_PC, ADR_SP, 
-        ADR_HL, ADR_PCH, ADR_PCL, ADR_AF,
+        ADR_BC, ADR_DE, ADR_HL, ADR_SP, 
+        ADR_PC, ADR_PCH, ADR_PCL, ADR_AF,
         ADR_WZ, ADR_FF_C, ADR_FF_Z, ADR_ZERO
     } addrsel_t;
 
@@ -70,7 +70,7 @@ package gb_cpu_pkg;
     } wrr16sel_t;
 
     typedef enum logic [2:0] {          // wr_idu_dst: IDU result goes here
-        IDU_PC, IDU_SP, IDU_BC, IDU_DE, IDU_HL, IDU_WZ, IDU_W, IDU_NONE
+        IDU_BC, IDU_DE, IDU_HL, IDU_SP, IDU_PC, IDU_WZ, IDU_W, IDU_NONE
     } wridudst_t;
 
     typedef enum logic [1:0] {
@@ -100,7 +100,7 @@ package gb_cpu_pkg;
         OP_LD_A_MEM_IM16,
         OP_LD_MEM_IM16_A,
         OP_LD_R16_IM16,
-        OP_LD_SP_HL,
+        OP_LD_R16_IDU,
         OP_LD_MEM_IM16_SP,
         OP_PUSH,
         OP_POP,

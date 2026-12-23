@@ -332,10 +332,11 @@ module gb_ctrl
                     default : assert(0) else $error("wrong value of m_step: %d", m_step);
                 endcase
 
-            OP_LD_SP_HL:                             // ld sp, hl
-                if (m_step == 0) begin               // SP <- HL
-                    cs.addr_sel   = ADR_HL;
-                    cs.wr_idu_dst = IDU_SP;
+            OP_LD_R16_IDU:                           
+                if (m_step == 0) begin                // r16 <- r16 idu_op 1
+                    cs.addr_sel   = d.addr_sel;
+                    cs.wr_idu_dst = d.wr_idu_dst;
+                    idu_op        = d.idu_op;
                     m_step_next   = 4'd1;
                 end else 
                     do_fetch = 1'b1;
