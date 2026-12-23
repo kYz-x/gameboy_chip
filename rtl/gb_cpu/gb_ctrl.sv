@@ -293,8 +293,25 @@ module gb_ctrl
                     end
                     default: assert(0) else $error ("wrong value of m_step: %d", m_step);
                 endcase
-
             end
+
+            OP_LD_R16_IM16:                       // ld r16, im16
+                unique case (m_step)
+                    4'd0: begin
+                        do_load_im8 = 1'b1;
+                        m_step_next = 4'd1;
+                    end
+                    4'd1: begin
+                        do_load_im16 = 1'b1;
+                        m_step_next  = 4'd2;
+                    end
+                    4'd2: begin
+                        cs.wr_r16_sel = d.dst_r16;
+                        do_fetch      = 1'b1;
+                    end
+                    default : assert(0) else $error("wrong value of m_step: %d", m_step);
+                endcase
+
 
             OP_EI: begin
                 ime_next = 1'b1;

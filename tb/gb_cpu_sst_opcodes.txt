@@ -4,6 +4,7 @@
 # HALT (76) and STOP (10) cannot be listed: the suite does not describe them usefully.
 
 00                          # NOP
+01 11 21 31                 # LD rr,nn
 02 12 22 32                 # LD [BC],A   LD [DE],A   LD [HL+],A   LD [HL-],A
 0a 1a 2a 3a                 # LD A,[BC]   LD A,[DE]   LD A,[HL+]   LD A,[HL-]
 06 0e 16 1e 26 2e 36 3e     # LD r,n   LD [HL],n

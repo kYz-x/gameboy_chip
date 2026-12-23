@@ -66,7 +66,7 @@ package gb_cpu_pkg;
     } wrbusdst_t;
 
     typedef enum logic [2:0] {          // wr_r16_sel: WZ goes into this pair
-        R16_SP, R16_BC, R16_DE, R16_HL, R16_AF, R16_PC, R16_NONE
+        R16_BC, R16_DE, R16_HL, R16_SP, R16_AF, R16_PC, R16_NONE
     } wrr16sel_t;
 
     typedef enum logic [2:0] {          // wr_idu_dst: IDU result goes here
@@ -98,7 +98,8 @@ package gb_cpu_pkg;
         OP_LDH_A_MEM_IM8,
         OP_LDH_MEM_IM8_A,
         OP_LD_A_MEM_IM16,
-        OP_LD_MEM_IM16_A
+        OP_LD_MEM_IM16_A,
+        OP_LD_R16_IM16
     } opcode_t;
 
     /* ---- Control / bus types ---- */
@@ -137,6 +138,7 @@ package gb_cpu_pkg;
         opsel_t     src1_r8;
         opsel_t     src2_r8;
         wrregsel_t  dst_r8;
+        wrr16sel_t  dst_r16;
         aluop_t     alu_op;
         logic [3:0] flags_mask;
         logic       clr_z;

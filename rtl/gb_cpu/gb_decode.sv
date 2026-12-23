@@ -18,6 +18,7 @@ module gb_decode
         d.addr_sel = ADR_ZERO;
         d.idu_op = IDU_OP_OFF;
         d.wr_idu_dst = IDU_NONE;
+        d.dst_r16 = R16_NONE;
 
 
         if (!cb_mode)
@@ -26,8 +27,10 @@ module gb_decode
                 8'b0:                                       // NOP
                     d.opcode = OP_NOP;
                 
-                // 8'b00???0001:                               // ld r16, imm16
-                //     opcode = OP_LD_R16_IM16
+                8'b00??0001: begin                         // ld r16, imm16
+                    d.dst_r16 = wrr16sel_t'(ir[5:4]);
+                    d.opcode  = OP_LD_R16_IM16;
+                end
 
                 // 8'b00??0010: begin                                  
                 //     ;
