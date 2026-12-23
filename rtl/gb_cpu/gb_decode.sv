@@ -32,10 +32,6 @@ module gb_decode
                     d.opcode  = OP_LD_R16_IM16;
                 end
 
-                // 8'b00??0010: begin                                  
-                //     ;
-                // end
-
                 8'b00???010: begin                       // ld A, [rr] / ld [rr], A
                     unique case (ir[5:4])
                         2'd0: d.addr_sel = ADR_BC;
@@ -62,6 +58,8 @@ module gb_decode
                     end
                 end
 
+                8'b00001000: d.opcode = OP_LD_MEM_IM16_SP;           // ld [im16], sp
+                   
                 8'b00???110: begin                 
                     if (ir[5:3] == 3'd6) begin                       // ld [HL], imm8
                         d.opcode = OP_LD_HL_IM8;
@@ -178,7 +176,9 @@ module gb_decode
                     end else begin                     // ld [im16], a 
                         d.opcode = OP_LD_MEM_IM16_A;
                     end     
-                end         
+                end      
+
+                8'b11111001: d.opcode = OP_LD_SP_HL;   // ld sp, hl
 
                 8'b11111011: d.opcode = OP_EI;
                 

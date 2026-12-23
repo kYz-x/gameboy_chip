@@ -261,7 +261,7 @@ module gb_ctrl
                         m_step_next   = 4'd3;
                     end
 
-                    4'd3: begin
+                    4'd3: begin                            // ALU, Fetch
                         do_alu   = 1'b1;
                         do_fetch = 1'b1;
                     end
@@ -295,23 +295,58 @@ module gb_ctrl
                 endcase
             end
 
-            OP_LD_R16_IM16:                       // ld r16, im16
+            OP_LD_R16_IM16:                           // ld r16, im16
                 unique case (m_step)
-                    4'd0: begin
+                    4'd0: begin                       // Z <- mem[PC], PC <- PC + 1
                         do_load_im8 = 1'b1;
                         m_step_next = 4'd1;
                     end
-                    4'd1: begin
+                    4'd1: begin                       // W <- mem[PC], PC <- PC + 1
                         do_load_im16 = 1'b1;
                         m_step_next  = 4'd2;
                     end
-                    4'd2: begin
+                    4'd2: begin                       // r16 <- WZ, Fetch
                         cs.wr_r16_sel = d.dst_r16;
                         do_fetch      = 1'b1;
                     end
                     default : assert(0) else $error("wrong value of m_step: %d", m_step);
                 endcase
 
+            OP_LD_SP_HL:                             // ld sp, hl
+                if (m_step == 0) begin               // SP <- HL
+                    cs.addr_sel   = ADR_HL;
+                    cs.wr_idu_dst = IDU_SP;
+                    m_step_next   = 4'd1;
+                end else 
+                    do_fetch = 1'b1;
+
+            OP_LD_MEM_IM16_SP: 
+                unique case (m_step)
+                    4'd0: begin                       // Z <- mem[PC], PC <- PC + 1
+                        do_load_im8 = 1'b1;
+                        m_step_next = 4'd1;
+                    end
+                    4'd1: begin                       // W <- mem[PC], PC <- PC + 1
+                        do_load_im16 = 1'b1;
+                        m_step_next  = 4'd2;
+                    end
+                    4'd2: begin                       // mem[WZ] <- SPL, WZ <- WZ + 1
+                        cs.addr_sel   = ADR_WZ;
+                        cs.data_sel   = DAT_SPL;
+                        cs.wr_idu_dst = IDU_WZ;
+                        cs.bus_rw     = BUS_WRITE;
+                        idu_op        = IDU_OP_INC;
+                        m_step_next   = 4'd3;
+                    end
+                    4'd3: begin                       // mem[WZ] <- SPH
+                        cs.addr_sel   = ADR_WZ;
+                        cs.data_sel   = DAT_SPH;
+                        cs.bus_rw     = BUS_WRITE;
+                        m_step_next   = 4'd4;
+                    end
+                    4'd4: do_fetch      = 1'b1;
+                    default : assert(0) else $error("wrong value of m_step: %d", m_step);
+                endcase
 
             OP_EI: begin
                 ime_next = 1'b1;
