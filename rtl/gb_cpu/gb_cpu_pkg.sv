@@ -70,7 +70,7 @@ package gb_cpu_pkg;
     } wrr16sel_t;
 
     typedef enum logic [2:0] {          // wr_idu_dst: IDU result goes here
-        IDU_BC, IDU_DE, IDU_HL, IDU_SP, IDU_PC, IDU_WZ, IDU_W, IDU_NONE
+        IDU_BC, IDU_DE, IDU_HL, IDU_SP, IDU_PC, IDU_WZ, IDU_W, IDU_NONE  
     } wridudst_t;
 
     typedef enum logic [1:0] {
@@ -105,7 +105,8 @@ package gb_cpu_pkg;
         OP_PUSH,
         OP_POP,
         OP_LD_HL_SP_E,
-        OP_ALU8_MEM_2_MEM
+        OP_ALU8_MEM_2_MEM,
+        OP_ADD_HL_R16
     } opcode_t;
 
     /* ---- Control / bus types ---- */

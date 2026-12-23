@@ -442,6 +442,23 @@ module gb_ctrl
                     default : assert(0) else $error("wrong value of m_step: %d", m_step);
                 endcase
 
+            OP_ADD_HL_R16:
+                if (m_step == 0) begin            // L <- L + lsb(r16)
+                    cs.addr_sel   = ADR_ZERO;
+                    alu_op        = ALU_ADD;
+                    cs.wr_reg_sel = WR_L;
+                    cs.op1_sel    = OP_L;
+                    cs.op2_sel    = d.src2_r8;
+                    cs.flags_mask = 4'b0111;
+                    m_step_next   = 4'd1;
+                end else begin                   // H <- H +c msb(r16)
+                    alu_op        = ALU_ADC;
+                    cs.wr_reg_sel = WR_H;
+                    cs.op1_sel    = OP_H;
+                    cs.op2_sel    = d.src1_r8;
+                    cs.flags_mask = 4'b0111;
+                    do_fetch      = 1'b1;  
+                end                           
 
             OP_EI: begin
                 ime_next = 1'b1;

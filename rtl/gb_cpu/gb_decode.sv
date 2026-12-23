@@ -72,7 +72,29 @@ module gb_decode
                     end else begin
                         d.idu_op = IDU_OP_INC;
                     end
+                end
 
+                8'b00??1001: begin                                   // add hl, r16
+                    d.opcode     = OP_ADD_HL_R16;
+                    
+                    unique case(ir[5:4])
+                        2'd0: begin
+                            d.src1_r8 = OP_B;
+                            d.src2_r8 = OP_C;
+                        end
+                        2'd1: begin
+                            d.src1_r8 = OP_D;
+                            d.src2_r8 = OP_E;
+                        end
+                        2'd2: begin
+                            d.src1_r8 = OP_H;
+                            d.src2_r8 = OP_L;
+                        end
+                        2'd3: begin
+                            d.src1_r8 = OP_SPH;
+                            d.src2_r8 = OP_SPL;
+                        end
+                    endcase
                 end
                 
                 8'b00???10?: begin                                   // inc/dec r8, inc/dec [HL]
