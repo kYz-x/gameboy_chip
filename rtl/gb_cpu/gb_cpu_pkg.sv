@@ -40,7 +40,7 @@ package gb_cpu_pkg;
         OP_B, OP_C, OP_D, OP_E,
         OP_H, OP_L, OP_A=4'h7, OP_Z, 
         OP_W, OP_SPH, OP_SPL, OP_PCL,
-        OP_IR53, OP_ZERO
+        OP_IR53, OP_ADJ, OP_ZERO
     } opsel_t;
 
     typedef enum logic [3:0] {
@@ -103,7 +103,8 @@ package gb_cpu_pkg;
         OP_LD_SP_HL,
         OP_LD_MEM_IM16_SP,
         OP_PUSH,
-        OP_POP
+        OP_POP,
+        OP_LD_HL_SP_E
     } opcode_t;
 
     /* ---- Control / bus types ---- */
@@ -180,6 +181,7 @@ package gb_cpu_pkg;
             OP_SPL:  return rf.sp[7:0];
             OP_PCL:  return rf.pc[7:0];
             OP_IR53: return {5'b0, rf.ir[5:3]};
+            OP_ADJ:  return (rf.z[7]) ? 8'hFF : '0;
             OP_ZERO: return '0;
             default: return 'x;
         endcase

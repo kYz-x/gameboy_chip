@@ -236,6 +236,7 @@ module gb_reg_file_tb
             OP_SPL:  return m_sp[7:0];
             OP_PCL:  return m_pc[7:0];
             OP_IR53: return {5'b0, m_ir[5:3]};
+            OP_ADJ:  return m_wz[7] ? 8'hFF : 8'h00;     // sign of Z, extended
             default: return 8'h00;
         endcase
     endfunction

@@ -399,6 +399,28 @@ module gb_ctrl
                     default : assert(0) else $error("wrong value of m_step: %d", m_step);
                 endcase
 
+            OP_LD_HL_SP_E:
+                unique case (m_step)
+                    4'd0: begin                       // Z <- mem[PC], PC <- PC + 1 
+                        do_load_im8   = 1'b1;
+                        m_step_next   = 4'd1;
+                    end
+                    4'd1: begin                       // L <- SPL + Z
+                        cs.addr_sel   = ADR_ZERO;
+                        alu_op        = ALU_ADD;
+                        cs.wr_reg_sel = WR_L;
+                        cs.op1_sel    = OP_SPL;
+                        cs.op2_sel    = OP_Z;
+                        cs.flags_mask = 4'b1111;
+                        m_step_next   = 4'd2;
+                    end                               // H <- SPH +c ADJ, Fetch
+                    4'd2: begin                       
+                        do_alu        = 1'b1;
+                        do_fetch      = 1'b1;  
+                    end
+                    default : assert(0) else $error("wrong value of m_step: %d", m_step);
+                endcase
+
 
             OP_EI: begin
                 ime_next = 1'b1;
