@@ -444,8 +444,8 @@ module gb_ctrl
 
             OP_ADD_HL_R16:
                 if (m_step == 0) begin            // L <- L + lsb(r16)
-                    cs.addr_sel   = ADR_ZERO;
-                    alu_op        = ALU_ADD;
+                    cs.addr_sel   = ADR_ZERO;     // addr bus value, as in Gekkio
+                    alu_op        = ALU_ADD;      
                     cs.wr_reg_sel = WR_L;
                     cs.op1_sel    = OP_L;
                     cs.op2_sel    = d.src2_r8;
@@ -467,9 +467,9 @@ module gb_ctrl
                         m_step_next   = 4'd1;
                     end
                     4'd1: begin                       // Z <- SPL + Z
-                        cs.addr_sel   = ADR_ZERO;
+                        cs.addr_sel   = ADR_ZERO;     // addr bus value, as in Gekkio
                         alu_op        = ALU_ADD;
-                        cs.data_sel   = DAT_ALU;      
+                        cs.data_sel   = DAT_ALU;      // data bus value, as in Gekkio
                         cs.wr_reg_sel = WR_Z;
                         cs.op1_sel    = OP_SPL;
                         cs.op2_sel    = OP_Z;
@@ -477,7 +477,7 @@ module gb_ctrl
                         m_step_next   = 4'd2;
                     end                               
                     4'd2: begin                       // W <- SPH +c ADJ   
-                        cs.data_sel   = DAT_ALU;    
+                        cs.data_sel   = DAT_ALU;      // data bus value, as in Gekkio
                         do_alu        = 1'b1;
                         m_step_next   = 4'd3;
                     end                       
