@@ -586,6 +586,36 @@ module gb_ctrl
                     default : assert(0) else $error("wrong value of m_step: %d", m_step);
                 endcase
 
+            OP_RET_RETI:
+                unique case (m_step)
+                    4'd0: begin                       // Z <- mem[SP], SP <- SP + 1 
+                        cs.addr_sel   = ADR_SP;
+                        cs.wr_bus_dst = BUS_Z;
+                        cs.bus_rw     = BUS_READ;
+                        cs.wr_idu_dst = IDU_SP;
+                        idu_op        = IDU_OP_INC;
+                        m_step_next   = 4'd1;
+                    end
+                    4'd1: begin                       // W <- mem[SP], SP <- SP + 1 
+                        cs.addr_sel   = ADR_SP;
+                        cs.wr_bus_dst = BUS_W;
+                        cs.bus_rw     = BUS_READ;
+                        cs.wr_idu_dst = IDU_SP;
+                        idu_op        = IDU_OP_INC;
+                        m_step_next   = 4'd2;
+                    end
+                    4'd2: begin                       // PC <- WZ
+                        cs.addr_sel   = ADR_ZERO;     // addr bus value, as in Gekkio
+                        cs.wr_r16_sel = R16_PC;
+                        ime_next      = (d.set_ime) ? 1'b1 : ime;  // set ime if reti
+                        m_step_next   = 4'd3;
+                    end
+                    4'd3: begin 
+                        do_fetch    = 1'b1; 
+                    end 
+                    default : assert(0) else $error("wrong value of m_step: %d", m_step);
+                endcase
+
             OP_EI: begin
                 ime_next = 1'b1;
                 do_fetch = 1'b1;

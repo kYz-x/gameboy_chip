@@ -115,7 +115,8 @@ package gb_cpu_pkg;
         OP_JP_IM16,
         OP_JP_HL,
         OP_JR_IM8,
-        OP_CALL_IM16
+        OP_CALL_IM16,
+        OP_RET_RETI
     } opcode_t;
 
     /* ---- Control / bus types ---- */
@@ -160,6 +161,7 @@ package gb_cpu_pkg;
         aluop_t     alu_op;
         logic [3:0] flags_mask;
         logic       clr_z;
+        logic       set_ime;
         addrsel_t   addr_sel;
         iduop_t     idu_op;
         wridudst_t  wr_idu_dst;
