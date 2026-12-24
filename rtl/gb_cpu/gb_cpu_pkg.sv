@@ -84,6 +84,10 @@ package gb_cpu_pkg;
         IDU_OP_ADJ 
     } iduop_t;
 
+    typedef enum logic [2:0] {          
+        CC_NZ, CC_Z, CC_NC, CC_C, CC_ALWAYS
+    } cc_t;
+
     typedef enum logic [7:0] {          
         OP_NOP, 
         OP_IRQ,
@@ -157,6 +161,7 @@ package gb_cpu_pkg;
         addrsel_t   addr_sel;
         iduop_t     idu_op;
         wridudst_t  wr_idu_dst;
+        cc_t        cond_sel;
         opcode_t    opcode;
     } dec_sig_t; 
  

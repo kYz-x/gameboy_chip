@@ -21,6 +21,7 @@
 80-bf                       # ALU A,r   ALU A,[HL]
 c1 d1 e1 f1                 # POP rr
 c3 e9                       # JP nn   JP HL
+c2 ca d2 da                 # JP cc,nn
 c5 d5 e5 f5                 # PUSH rr
 c6 ce d6 de e6 ee f6 fe     # ALU A,n
 e2 f2                       # LDH [C],A   LDH A,[C]

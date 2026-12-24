@@ -27,7 +27,7 @@ module gb_ctrl
     output logic [4:0] alu_op
 );
     logic cb_mode, do_fetch, do_alu, ime, ime_next, do_fetch_hl;
-    logic in_irq, in_irq_next, do_load_im8, do_load_im16;
+    logic in_irq, in_irq_next, do_load_im8, do_load_im16, cond_ok;
     dec_sig_t d;
     logic [3:0] m_step, m_step_next;
     opcode_t opcode;
@@ -499,10 +499,14 @@ module gb_ctrl
                         do_load_im16 = 1'b1;
                         m_step_next  = 4'd2;
                     end
-                    4'd2: begin                      // PC <- WZ
-                        cs.addr_sel   = ADR_ZERO;
-                        cs.wr_r16_sel = R16_PC;
-                        m_step_next   = 4'd3;
+                    4'd2: begin                      
+                        if (cond_ok) begin           // cond ok: PC <- WZ
+                            cs.addr_sel   = ADR_ZERO;
+                            cs.wr_r16_sel = R16_PC;
+                            m_step_next   = 4'd3;
+                        end else begin               // cond nok: PC <- PC + 1
+                            do_fetch = 1'b1;
+                        end
                     end
                     4'd3: do_fetch = 1'b1;
                     default : assert(0) else $error("wrong value of m_step: %d", m_step);
@@ -565,7 +569,17 @@ module gb_ctrl
         end 
     end 
 
-
+    /* Jump Condition Evaluation */
+    always_comb begin
+        unique case (d.cond_sel)
+            CC_ALWAYS: cond_ok = 1'b1;
+            CC_NZ:     cond_ok = ~flags[3];
+            CC_Z:      cond_ok = flags[3];
+            CC_NC:     cond_ok = ~flags[0];
+            CC_C:      cond_ok = flags[0];
+            default:   begin cond_ok = 'x; assert(0) else $error("invalid cond_sel: %d", d.cond_sel); end
+        endcase
+    end
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin

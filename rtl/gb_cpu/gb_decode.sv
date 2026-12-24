@@ -21,6 +21,7 @@ module gb_decode
         d.dst_r16 = R16_NONE;
         d.data_hi = DAT_ZERO;
         d.data_lo = DAT_ZERO;
+        d.cond_sel = CC_ALWAYS;
 
 
         if (!cb_mode)
@@ -201,12 +202,20 @@ module gb_decode
                     else d.dst_r8 = WR_A;      
                     d.src1_r8 = OP_A;
                     d.src2_r8 = OP_Z;                   // Used to store imm               
-                    d.opcode = OP_ALU_IM8;
+                    d.opcode  = OP_ALU_IM8;
                 end
 
-                8'b11000011: d.opcode = OP_JP_IM16;
+                8'b110??010: begin                      // jp cc im16
+                    d.cond_sel = cc_t'(ir[4:3]); 
+                    d.opcode   = OP_JP_IM16;
+                end
 
-                8'b11101001: d.opcode = OP_JP_HL;
+                8'b11000011: begin                      // jp im16
+                    d.cond_sel = CC_ALWAYS;        
+                    d.opcode   = OP_JP_IM16;
+                end
+
+                8'b11101001: d.opcode = OP_JP_HL;       // jp hl
 
                 8'b11??0?01: begin                               // PUSH, POP
                     d.opcode  = (ir[2]) ? OP_PUSH : OP_POP;
