@@ -12,6 +12,7 @@
 //   - Final register and memory values (the data path: ALU, reg file, IDU, bus).
 //   - One interrupt end to end: IE written through the bus, EI, a timer edge, dispatch to
 //     0x50, the return address on the stack, IF cleared, IME 0, the handler runs.
+//   - An interrupt at the end of JP HL and JP nn: taken there, returning to the jump target.
 //
 // White-box: registers are read (and SP preset, since LD SP,nn does not exist yet) through
 // hierarchical names inside the DUT.
@@ -247,6 +248,80 @@ module gb_cpu_tb
         expect8(p, "A (handler ran ADD A,33)", dut.u_gb_reg_file.rf.a, 8'h37);
     endtask
 
+    /* ---- Program 3: interrupts and jumps ---- */
+    // Loads SP, IE = 04 (timer) and HL, then EI at 0x000A. The jump under test goes at 0x000B.
+    task automatic setup_jump_irq(logic [15:0] hl);
+        clear_all();
+        {mem[0], mem[1], mem[2]}  = {8'h31, SP_INIT[7:0], SP_INIT[15:8]};   // LD SP,D000
+        {mem[3], mem[4]}          = {8'h3E, 8'h04};                         // LD A,04
+        {mem[5], mem[6]}          = {8'hE0, 8'hFF};                         // LDH [FF],A
+        {mem[7], mem[8], mem[9]}  = {8'h21, hl[7:0], hl[15:8]};             // LD HL,hl
+        mem[10]                   = 8'hFB;                                  // EI
+    endtask
+
+    function automatic int find_fetch(int addr);
+        foreach (fetch_addr[i]) if (fetch_addr[i] == addr) return i;
+        return -1;
+    endfunction
+
+    task automatic check_return(string p, logic [15:0] ret);
+        expect_t(p, {mem[SP_INIT - 1], mem[SP_INIT - 2]} === ret,
+                 $sformatf("return address on the stack = %02h%02h, expected %04h (the jump target)",
+                           mem[SP_INIT - 1], mem[SP_INIT - 2], ret));
+    endtask
+
+    // The timer interrupt is already pending when EI runs, so it must be taken at the end of
+    // the instruction after EI: the jump. The target itself must not run first.
+    task automatic prog_jump_irq(string p, int mc, logic [7:0] op, logic [15:0] hl,
+                                 logic [15:0] target);
+        int i_jump, i_vec;
+        setup_jump_irq(hl);
+        {mem[11], mem[12], mem[13]} = {op, target[7:0], target[15:8]};      // JP HL ignores 12, 13
+
+        start_cpu();
+        run_mcycles(1);
+        timer = 1'b1;
+        run_mcycles(2);
+        timer = 1'b0;
+        run_mcycles(30);
+
+        i_jump = find_fetch(11);
+        i_vec  = find_fetch(32'h50);
+        expect_t(p, i_jump >= 0, "the jump at 000B was never fetched");
+        expect_t(p, i_vec  >= 0, "no opcode fetch from the vector 0050");
+        if (i_jump >= 0 && i_vec >= 0) begin
+            expect_t(p, i_vec == i_jump + 1,
+                     $sformatf("interrupt taken too late: %04h was fetched after the jump, expected the vector 0050",
+                               fetch_addr[i_jump + 1]));
+            if (i_vec == i_jump + 1)
+                expect_t(p, fetch_cyc[i_vec] - fetch_cyc[i_jump] == mc + 5,
+                         $sformatf("%0d M-cycles from the jump's fetch to the vector's, expected %0d (jump) + 5 (dispatch)",
+                                   fetch_cyc[i_vec] - fetch_cyc[i_jump], mc));
+            check_return(p, target);
+        end
+    endtask
+
+    // JP HL jumping to itself: only an interrupt can get out of the loop.
+    task automatic prog_jp_hl_loop();
+        string p = "JP HL loop";
+        setup_jump_irq(16'h0100);
+        mem[11]       = 8'hE9;                                              // JP HL
+        mem[16'h0100] = 8'hE9;                                              // JP HL, to itself
+
+        start_cpu();
+        run_mcycles(24);
+        expect_t(p, fetch_addr[$] == 32'h0100, "the CPU should be looping at 0100");
+        timer = 1'b1;
+        run_mcycles(2);
+        timer = 1'b0;
+        run_mcycles(16);
+
+        if (find_fetch(32'h50) < 0)
+            expect_t(p, 1'b0, "the interrupt is never taken: the CPU is stuck in the loop");
+        else
+            check_return(p, 16'h0100);
+    endtask
+
     initial begin
         if ($test$plusargs("dump")) begin
             $dumpfile("./build/gb_cpu/tb/gb_cpu_tb.vcd");
@@ -258,6 +333,9 @@ module gb_cpu_tb
 
         prog_datapath();
         prog_interrupt();
+        prog_jump_irq("interrupt at JP nn", 4, 8'hC3, 16'h0100, 16'h0234);
+        prog_jump_irq("interrupt at JP HL", 1, 8'hE9, 16'h0234, 16'h0234);
+        prog_jp_hl_loop();
 
         if (errors != 0) $fatal(1, "gb_cpu_tb: %0d of %0d checks FAILED", errors, checks);
         $display("gb_cpu_tb: all %0d checks passed", checks);

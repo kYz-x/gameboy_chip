@@ -204,6 +204,10 @@ module gb_decode
                     d.opcode = OP_ALU_IM8;
                 end
 
+                8'b11000011: d.opcode = OP_JP_IM16;
+
+                8'b11101001: d.opcode = OP_JP_HL;
+
                 8'b11??0?01: begin                               // PUSH, POP
                     d.opcode  = (ir[2]) ? OP_PUSH : OP_POP;
 

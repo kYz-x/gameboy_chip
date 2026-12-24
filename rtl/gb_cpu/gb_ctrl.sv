@@ -26,7 +26,7 @@ module gb_ctrl
     /* ALU */
     output logic [4:0] alu_op
 );
-    logic cb_mode, do_fetch, do_alu, ime, ime_next;
+    logic cb_mode, do_fetch, do_alu, ime, ime_next, do_fetch_hl;
     logic in_irq, in_irq_next, do_load_im8, do_load_im16;
     dec_sig_t d;
     logic [3:0] m_step, m_step_next;
@@ -71,6 +71,7 @@ module gb_ctrl
         in_irq_next       = in_irq;
         do_load_im8       = '0;
         do_load_im16      = '0;
+        do_fetch_hl       = '0;
 
         unique case (opcode) 
             OP_IRQ: begin
@@ -488,6 +489,27 @@ module gb_ctrl
                     default : assert(0) else $error("wrong value of m_step: %d", m_step);
                 endcase                   
 
+            OP_JP_IM16:                              // jp im16
+                unique case (m_step)
+                    4'd0: begin                      // Z <- lsb(im16), PC <- PC + 1
+                        do_load_im8 = 1'b1;
+                        m_step_next = 4'd1;
+                    end
+                    4'd1: begin                      // W <- msb(im16), PC <- PC + 1
+                        do_load_im16 = 1'b1;
+                        m_step_next  = 4'd2;
+                    end
+                    4'd2: begin                      // PC <- WZ
+                        cs.addr_sel   = ADR_ZERO;
+                        cs.wr_r16_sel = R16_PC;
+                        m_step_next   = 4'd3;
+                    end
+                    4'd3: do_fetch = 1'b1;
+                    default : assert(0) else $error("wrong value of m_step: %d", m_step);
+                endcase
+
+            OP_JP_HL: do_fetch_hl   = 1'b1;          // jp hl
+                              
             OP_EI: begin
                 ime_next = 1'b1;
                 do_fetch = 1'b1;
@@ -524,17 +546,21 @@ module gb_ctrl
         end
 
         /* Fetch requested */
-        if (do_fetch) begin
+        if (do_fetch || do_fetch_hl) begin
             if (|irq_req && ime && (opcode != OP_DI)) begin     // dispatch irq begins if IME is set but not if DI is executed.
                 in_irq_next = 1'b1;
                 ime_next = 1'b0;
+                if (do_fetch_hl) begin                          // prepare pc for after the interrupt handling
+                    cs.addr_sel   = ADR_HL;
+                    cs.wr_idu_dst = IDU_PC;
+                end
             end else begin
                 // Fetch Next Instruction
-                cs.addr_sel   = ADR_PC;
                 cs.wr_bus_dst = BUS_IR;
                 cs.wr_idu_dst = IDU_PC;
                 idu_op        = IDU_OP_INC;
                 cs.bus_rw     = BUS_READ;
+                cs.addr_sel   = (do_fetch_hl) ? ADR_HL : ADR_PC;
             end
         end 
     end 

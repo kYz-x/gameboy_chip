@@ -107,7 +107,9 @@ package gb_cpu_pkg;
         OP_LD_HL_SP_E,
         OP_ALU8_MEM_2_MEM,
         OP_ADD_HL_R16,
-        OP_ADD_SP_IM8
+        OP_ADD_SP_IM8,
+        OP_JP_IM16,
+        OP_JP_HL
     } opcode_t;
 
     /* ---- Control / bus types ---- */
