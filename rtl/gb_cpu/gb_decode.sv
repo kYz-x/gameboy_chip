@@ -155,6 +155,13 @@ module gb_decode
                     end
                 end
 
+                8'b00011000: d.opcode  = OP_JR_IM8;               // jr im8
+
+                8'b001??000: begin                                // jr cc, im8
+                    d.cond_sel = cc_t'(ir[4:3]);
+                    d.opcode  = OP_JR_IM8;
+                end
+
                 /* Block 1 */
                 8'b01??????: begin  
                     d.src1_r8 = OP_ZERO;               

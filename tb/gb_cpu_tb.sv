@@ -12,7 +12,8 @@
 //   - Final register and memory values (the data path: ALU, reg file, IDU, bus).
 //   - One interrupt end to end: IE written through the bus, EI, a timer edge, dispatch to
 //     0x50, the return address on the stack, IF cleared, IME 0, the handler runs.
-//   - An interrupt at the end of JP HL and JP nn: taken there, returning to the jump target.
+//   - An interrupt at the end of JP nn, JP HL and JR (taken or not): taken there, returning to
+//     the next instruction to run.
 //
 // White-box: registers are read (and SP preset, since LD SP,nn does not exist yet) through
 // hierarchical names inside the DUT.
@@ -266,17 +267,18 @@ module gb_cpu_tb
 
     task automatic check_return(string p, logic [15:0] ret);
         expect_t(p, {mem[SP_INIT - 1], mem[SP_INIT - 2]} === ret,
-                 $sformatf("return address on the stack = %02h%02h, expected %04h (the jump target)",
+                 $sformatf("return address on the stack = %02h%02h, expected %04h",
                            mem[SP_INIT - 1], mem[SP_INIT - 2], ret));
     endtask
 
     // The timer interrupt is already pending when EI runs, so it must be taken at the end of
     // the instruction after EI: the jump. The target itself must not run first.
+    // operand: the bytes after the opcode, low byte first. ret: the expected return address.
     task automatic prog_jump_irq(string p, int mc, logic [7:0] op, logic [15:0] hl,
-                                 logic [15:0] target);
+                                 logic [15:0] operand, logic [15:0] ret);
         int i_jump, i_vec;
         setup_jump_irq(hl);
-        {mem[11], mem[12], mem[13]} = {op, target[7:0], target[15:8]};      // JP HL ignores 12, 13
+        {mem[11], mem[12], mem[13]} = {op, operand[7:0], operand[15:8]};    // unused bytes are NOPs
 
         start_cpu();
         run_mcycles(1);
@@ -297,7 +299,7 @@ module gb_cpu_tb
                 expect_t(p, fetch_cyc[i_vec] - fetch_cyc[i_jump] == mc + 5,
                          $sformatf("%0d M-cycles from the jump's fetch to the vector's, expected %0d (jump) + 5 (dispatch)",
                                    fetch_cyc[i_vec] - fetch_cyc[i_jump], mc));
-            check_return(p, target);
+            check_return(p, ret);
         end
     endtask
 
@@ -333,8 +335,13 @@ module gb_cpu_tb
 
         prog_datapath();
         prog_interrupt();
-        prog_jump_irq("interrupt at JP nn", 4, 8'hC3, 16'h0100, 16'h0234);
-        prog_jump_irq("interrupt at JP HL", 1, 8'hE9, 16'h0234, 16'h0234);
+        prog_jump_irq("interrupt at JP nn", 4, 8'hC3, 16'h0100, 16'h0234, 16'h0234);
+        prog_jump_irq("interrupt at JP HL", 1, 8'hE9, 16'h0234, 16'h0000, 16'h0234);
+        // JR is at 000B, so e counts from 000D. Z = 0 here: nothing before it sets a flag.
+        prog_jump_irq("interrupt at JR +7E",         3, 8'h18, 16'h0100, 16'h007E, 16'h008B);
+        prog_jump_irq("interrupt at JR -0B",         3, 8'h18, 16'h0100, 16'h00F5, 16'h0002);
+        prog_jump_irq("interrupt at JR NZ (taken)",  3, 8'h20, 16'h0100, 16'h007E, 16'h008B);
+        prog_jump_irq("interrupt at JR Z (not taken)", 2, 8'h28, 16'h0100, 16'h007E, 16'h000D);
         prog_jp_hl_loop();
 
         if (errors != 0) $fatal(1, "gb_cpu_tb: %0d of %0d checks FAILED", errors, checks);

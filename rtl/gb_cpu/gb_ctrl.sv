@@ -26,8 +26,9 @@ module gb_ctrl
     /* ALU */
     output logic [4:0] alu_op
 );
-    logic cb_mode, do_fetch, do_alu, ime, ime_next, do_fetch_hl;
+    logic cb_mode, do_fetch, do_alu, ime, ime_next;
     logic in_irq, in_irq_next, do_load_im8, do_load_im16, cond_ok;
+    addrsel_t fetch_addr;
     dec_sig_t d;
     logic [3:0] m_step, m_step_next;
     opcode_t opcode;
@@ -71,7 +72,7 @@ module gb_ctrl
         in_irq_next       = in_irq;
         do_load_im8       = '0;
         do_load_im16      = '0;
-        do_fetch_hl       = '0;
+        fetch_addr        = ADR_PC;
 
         unique case (opcode) 
             OP_IRQ: begin
@@ -512,8 +513,40 @@ module gb_ctrl
                     default : assert(0) else $error("wrong value of m_step: %d", m_step);
                 endcase
 
-            OP_JP_HL: do_fetch_hl   = 1'b1;          // jp hl
-                              
+            OP_JP_HL: begin                        // jp hl
+                fetch_addr = ADR_HL;
+                do_fetch   = 1'b1;
+            end
+
+            OP_JR_IM8:  begin
+                unique case (m_step)
+                    4'd0: begin                           // Z <- im8, PC <- PC + 1
+                        do_load_im8 = 1'b1;
+                        m_step_next = 4'd1;
+                    end
+                    4'd1: begin
+                        if (cond_ok) begin                // W <- adj PCH (IDU), Z <- PCL + Z
+                            cs.addr_sel   = ADR_PCH;  
+                            cs.data_sel   = DAT_ALU;
+                            cs.wr_idu_dst = IDU_W;
+                            cs.op1_sel    = OP_PCL;
+                            cs.op2_sel    = OP_Z;
+                            cs.wr_reg_sel = WR_Z;
+                            idu_op        = IDU_OP_ADJ;
+                            alu_op        = ALU_ADD;
+                            m_step_next   = 4'd2;
+                        end else begin
+                            do_fetch = 1'b1;
+                        end
+                    end
+                    4'd2: begin
+                        fetch_addr = ADR_WZ;
+                        do_fetch   = 1'b1;
+                    end
+                    default : assert(0) else $error("wrong value of m_step: %d", m_step);
+                endcase
+            end
+
             OP_EI: begin
                 ime_next = 1'b1;
                 do_fetch = 1'b1;
@@ -550,21 +583,19 @@ module gb_ctrl
         end
 
         /* Fetch requested */
-        if (do_fetch || do_fetch_hl) begin
+        if (do_fetch) begin
             if (|irq_req && ime && (opcode != OP_DI)) begin     // dispatch irq begins if IME is set but not if DI is executed.
                 in_irq_next = 1'b1;
                 ime_next = 1'b0;
-                if (do_fetch_hl) begin                          // prepare pc for after the interrupt handling
-                    cs.addr_sel   = ADR_HL;
-                    cs.wr_idu_dst = IDU_PC;
-                end
+                cs.addr_sel   = fetch_addr;                     // prepare pc for after the interrupt handling if not equal to itself     
+                cs.wr_idu_dst = IDU_PC;                 
             end else begin
                 // Fetch Next Instruction
                 cs.wr_bus_dst = BUS_IR;
                 cs.wr_idu_dst = IDU_PC;
                 idu_op        = IDU_OP_INC;
                 cs.bus_rw     = BUS_READ;
-                cs.addr_sel   = (do_fetch_hl) ? ADR_HL : ADR_PC;
+                cs.addr_sel   = fetch_addr;
             end
         end 
     end 
