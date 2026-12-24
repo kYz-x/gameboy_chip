@@ -547,6 +547,45 @@ module gb_ctrl
                 endcase
             end
 
+            OP_CALL_IM16:
+                unique case (m_step)
+                    4'd0: begin                       // Z <- lsb(im16), PC <- PC + 1
+                        do_load_im8 = 1'b1;
+                        m_step_next = 4'd1;
+                    end
+                    4'd1: begin                       // W <- msb(im16), PC <- PC + 1
+                        do_load_im16 = 1'b1;
+                        m_step_next  = 4'd2;
+                    end
+                    4'd2: begin                      
+                        if (cond_ok) begin            // cond ok: SP <- SP - 1
+                            cs.addr_sel   = ADR_SP;
+                            cs.wr_idu_dst = IDU_SP;
+                            idu_op        = IDU_OP_DEC;
+                            m_step_next   = 4'd3;
+                        end else begin                // cond nok: fetch next instruction
+                            do_fetch = 1'b1;
+                        end
+                    end
+                    4'd3: begin                       // mem[SP] <- PCH, SP <- SP - 1
+                        cs.data_sel   = DAT_PCH;
+                        cs.addr_sel   = ADR_SP;
+                        cs.wr_idu_dst = IDU_SP;
+                        cs.bus_rw     = BUS_WRITE;
+                        idu_op        = IDU_OP_DEC;
+                        m_step_next   = 4'd4;
+                    end
+                    4'd4: begin                       // mem[SP] <- PCL, PC <- WZ
+                        cs.data_sel   = DAT_PCL;
+                        cs.addr_sel   = ADR_SP;
+                        cs.bus_rw     = BUS_WRITE;
+                        cs.wr_r16_sel = R16_PC;
+                        m_step_next   = 4'd5;
+                    end
+                    4'd5: do_fetch = 1'b1;
+                    default : assert(0) else $error("wrong value of m_step: %d", m_step);
+                endcase
+
             OP_EI: begin
                 ime_next = 1'b1;
                 do_fetch = 1'b1;

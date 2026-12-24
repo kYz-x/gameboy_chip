@@ -224,6 +224,13 @@ module gb_decode
 
                 8'b11101001: d.opcode = OP_JP_HL;       // jp hl
 
+                8'b110??100: begin                      // call cc, im16
+                    d.cond_sel = cc_t'(ir[4:3]);
+                    d.opcode   = OP_CALL_IM16;
+                end
+                
+                8'b11001101: d.opcode = OP_CALL_IM16;   // call im16
+
                 8'b11??0?01: begin                               // PUSH, POP
                     d.opcode  = (ir[2]) ? OP_PUSH : OP_POP;
 
