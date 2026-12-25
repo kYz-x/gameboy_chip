@@ -150,6 +150,7 @@ module gb_ctrl
                     m_step_next   = 4'b1;
 
                 end else begin                            // Alu, Fetch
+                    cb_mode_next  = 1'b0;                 // clear if it was a cb prefixed instruction
                     do_alu        = 1'b1;
                     do_fetch      = 1'b1;
                 end

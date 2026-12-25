@@ -366,7 +366,8 @@ module gb_cpu_tb
         {mem[16], mem[17]} = {8'hCB, 8'h06};               // RLC [HL]     mem = 03
         mem[18]            = 8'h4E;                        // LD C,[HL]    C = 03
         {mem[19], mem[20]} = {8'hCB, 8'h3E};               // SRL [HL]     mem = 01
-        mem[21]            = 8'h3C;                        // INC A        A = 22
+        {mem[21], mem[22]} = {8'hCB, 8'h46};               // BIT 0,[HL]
+        mem[23]            = 8'h3C;                        // INC A        A = 22
 
         start_cpu();
         run_mcycles(45);

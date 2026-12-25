@@ -38,3 +38,6 @@ f9                          # LD SP,HL
 f3 fb                       # DI EI
 
 cb00-cb3f                   # RLC RRC RL RR SLA SRA SWAP SRL, on r and [HL]
+cb40-cb7f                   # BIT n,r   BIT n,[HL]
+cb80-cbbf                   # RES n,r   RES n,[HL]
+cbc0-cbff                   # SET n,r   SET n,[HL]

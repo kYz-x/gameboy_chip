@@ -343,25 +343,27 @@ module gb_decode
             endcase
 
         /*** CB Prefix ***/
-        else         
-            unique casez(ir) 
-                8'b00??????: begin         
-                    d.alu_op  = aluop_t'({2'b01, ir[5:3]});    
-                    d.flags_mask = 4'b1111; 
+        else begin                        
+            d.flags_mask = 4'b1111; 
+            d.src2_r8    = OP_IR53;
 
-                    if (ir[2:0] == 3'd6) begin            // ALU8 [HL]
-                        d.addr_sel = ADR_HL;
-                        d.src1_r8  = OP_Z;
-                        d.opcode   = OP_ALU8_MEM_2_MEM;
-                    end else begin                        // ALU8 r8                   
-                        d.src1_r8 = opsel_t'(ir[2:0]);
-                        d.dst_r8  = wrregsel_t'(ir[2:0]);
-                        d.opcode = OP_ALU8;
-                    end
-                end
+            unique case (ir[7:6])
+                2'b00: d.alu_op = aluop_t'({2'b01, ir[5:3]});   //rlc, rr, ...
+                2'b01: d.alu_op = ALU_BIT;
+                2'b10: d.alu_op = ALU_RES;
+                2'b11: d.alu_op = ALU_SET;
+            endcase
 
-                default: assert(0) else $error("invalid opcode after cb prefix: %08h", ir);
-            endcase 
+            if (ir[2:0] == 3'd6) begin                         // ALU8 [HL]
+                d.addr_sel = ADR_HL;
+                d.src1_r8  = OP_Z;
+                d.opcode   = (d.alu_op == ALU_BIT) ? OP_ALU8_MEM : OP_ALU8_MEM_2_MEM;     // if BIT, don't write back to mem
+            end else begin                                     // ALU8 r8                   
+                d.src1_r8 = opsel_t'(ir[2:0]);
+                d.dst_r8  = wrregsel_t'(ir[2:0]);
+                d.opcode = OP_ALU8;
+            end
+        end
     end
 
 endmodule
