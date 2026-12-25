@@ -698,7 +698,9 @@ module gb_ctrl
                 do_fetch = 1'b1;
             end
 
-            OP_HALT: do_fetch = 1'b1;       // TODO
+            OP_HALT: begin
+                if(|irq_req) do_fetch = 1'b1;         // stop and do not fetch until a irq is received
+            end   
 
 
             default : assert(0) else $error("invalid family: %h", d.opcode);

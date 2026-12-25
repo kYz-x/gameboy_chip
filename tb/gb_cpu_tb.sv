@@ -17,6 +17,9 @@
 //     leaves IME alone.
 //   - CB instructions mixed with normal ones: the CB mode ends with the instruction, and an
 //     interrupt never starts between the prefix and the opcode.
+//   - HALT: stops until an interrupt enabled in IE is requested, with IME = 1 (the handler
+//     runs, then returns after HALT) and IME = 0 (goes on after HALT). Not checked: how many
+//     M-cycles the wake-up takes, and HALT with an interrupt already pending (HALT bug).
 //
 // White-box: registers are read (and SP preset, since LD SP,nn does not exist yet) through
 // hierarchical names inside the DUT.
@@ -409,6 +412,72 @@ module gb_cpu_tb
         expect8(p, "mem[C000]", mem[16'hC000], exp_mem);
     endtask
 
+    /* ---- Program 5: HALT ---- */
+    // HALT at 000B, INC A at 000C (A = 04 before it), then NOPs. IE = 04 (timer).
+    // Handler: INC B, RETI.
+    task automatic setup_halt(bit ei);
+        setup_jump_irq(16'h0100);
+        if (!ei) mem[10] = 8'h00;
+        mem[11] = 8'h76;                                   // HALT
+        mem[12] = 8'h3C;                                   // INC A
+        {mem[16'h50], mem[16'h51]} = {8'h04, 8'hD9};       // INC B, RETI
+        start_cpu();
+        run_mcycles(20);
+    endtask
+
+    // Nothing may run or be fetched while halted.
+    task automatic check_halted(string p, string when_);
+        int n = fetch_addr.size();
+        run_mcycles(12);
+        expect_t(p, fetch_addr.size() == n,
+                 $sformatf("%s: %0d opcodes fetched in 12 M-cycles, the CPU should be stopped",
+                           when_, fetch_addr.size() - n));
+        expect8(p, {"A ", when_}, dut.u_gb_reg_file.rf.a, 8'h04);
+        expect8(p, {"B ", when_}, dut.u_gb_reg_file.rf.b, 8'h00);
+    endtask
+
+    task automatic pulse_timer();
+        timer = 1'b1;
+        run_mcycles(2);
+        timer = 1'b0;
+        run_mcycles(30);
+    endtask
+
+    task automatic prog_halt_ime1();
+        string p = "HALT with IME = 1";
+        setup_halt(1'b1);
+        check_halted(p, "before the interrupt");
+        pulse_timer();
+        expect_t(p, find_fetch(32'h50) >= 0, "the interrupt did not wake the CPU into its handler");
+        check_return(p, 16'h000C);
+        expect8(p, "B (handler ran once)", dut.u_gb_reg_file.rf.b, 8'h01);
+        expect8(p, "A (INC A after HALT ran once)", dut.u_gb_reg_file.rf.a, 8'h05);
+        expect_t(p, dut.u_gb_irq.if_[2] === 1'b0, "IF timer bit should be cleared by the dispatch");
+    endtask
+
+    task automatic prog_halt_ime0();
+        string p = "HALT with IME = 0";
+        setup_halt(1'b0);
+        check_halted(p, "before the interrupt");
+        pulse_timer();
+        expect_t(p, find_fetch(32'h50) < 0, "the handler ran, but IME = 0");
+        expect8(p, "A (INC A after HALT ran once)", dut.u_gb_reg_file.rf.a, 8'h05);
+        expect8(p, "B (handler must not run)", dut.u_gb_reg_file.rf.b, 8'h00);
+        expect_t(p, dut.u_gb_irq.if_[2] === 1'b1, "IF timer bit should stay set: nothing served it");
+    endtask
+
+    // VBlank is requested but not enabled in IE: it must not wake the CPU. The timer then does.
+    task automatic prog_halt_masked();
+        string p = "HALT, interrupt not enabled in IE";
+        setup_halt(1'b0);
+        vblank = 1'b1;
+        run_mcycles(2);
+        vblank = 1'b0;
+        check_halted(p, "after a disabled interrupt");
+        pulse_timer();
+        expect8(p, "A (the timer wakes it)", dut.u_gb_reg_file.rf.a, 8'h05);
+    endtask
+
     initial begin
         if ($test$plusargs("dump")) begin
             $dumpfile("./build/gb_cpu/tb/gb_cpu_tb.vcd");
@@ -441,6 +510,9 @@ module gb_cpu_tb
         prog_cb_mix();
         prog_cb_irq("interrupt at SWAP A",   8'h37, 2, 8'h40, 8'h81);
         prog_cb_irq("interrupt at RLC [HL]", 8'h06, 4, 8'h04, 8'h03);
+        prog_halt_ime1();
+        prog_halt_ime0();
+        prog_halt_masked();
 
         if (errors != 0) $fatal(1, "gb_cpu_tb: %0d of %0d checks FAILED", errors, checks);
         $display("gb_cpu_tb: all %0d checks passed", checks);
