@@ -24,7 +24,7 @@ module gb_ctrl
     output logic [4:0] irq_ack,
 
     /* ALU */
-    output logic [4:0] alu_op
+    output aluop_t alu_op
 );
     logic cb_mode, cb_mode_next, do_fetch, do_alu, ime, ime_next;
     logic in_irq, in_irq_next, do_load_im8, do_load_im16, cond_ok;
@@ -702,8 +702,9 @@ module gb_ctrl
                 if(|irq_req) do_fetch = 1'b1;         // stop and do not fetch until a irq is received
             end   
             
-            OP_STOP: begin
-                $error("stop instruction not handled.");
+            OP_STOP: begin                            // placeholder until joypad is implemented
+                do_fetch = 1'b1;       
+                assert (0) else $error("stop instruction not handled.");
             end
 
             default : assert(0) else $error("invalid family: %h", d.opcode);

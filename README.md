@@ -1,9 +1,8 @@
-<!-- Draft written by Claude. -->
 # gameboy_chip
 
 [![CI](https://github.com/kYz-x/gameboy_chip/actions/workflows/ci.yml/badge.svg)](https://github.com/kYz-x/gameboy_chip/actions/workflows/ci.yml)
 
-The original Game Boy (DMG) in SystemVerilog, built to learn RTL design. The SM83 CPU, its interrupt controller and the timer work today. Graphics, sound, joypad and cartridge support are not there yet.
+The original Game Boy (DMG) in SystemVerilog, built for hobby purposes. The SM83 CPU, its interrupt controller and the timer work today. Graphics, sound, joypad and cartridge support are not there yet.
 
 ## Results
 
@@ -29,7 +28,6 @@ Verilator has no `X` value, so it can hide a bug that depends on one. SingleStep
 | [gb_idu](rtl/gb_cpu/gb_idu.sv) | 16-bit increment and decrement, on the address bus |
 | [gb_irq](rtl/gb_cpu/gb_irq.sv) | `IF` and `IE` registers, interrupt edge detection |
 | [gb_mcycle](rtl/gb_cpu/gb_mcycle.sv) | M-cycle enable |
-| [gb_timer](rtl/gb_timer.sv) | `DIV`, `TIMA`, `TMA` and `TAC` |
 
 Everything runs on one clock. An M-cycle is 4 clocks, and an enable that is high for one clock in four updates the state. As on the real CPU, the last M-cycle of an instruction also fetches the next opcode.
 
@@ -48,7 +46,7 @@ You need Verilator (developed with 5.054), a C++17 compiler, Python 3 and make.
 ```sh
 make                          # lint every module
 make test-all                 # run every module's testbench
-make test DUT_NAME=gb_timer   # lint and test one module
+make test DUT_NAME=gb_alu     # lint and test one module
 ```
 
 `make run` and `make test` write a waveform for the SystemVerilog testbenches, in `build/<module>/tb/`.
@@ -72,7 +70,8 @@ make roms ROM_DIR=build/roms/blargg/cpu_instrs/individual
 ## Known limitations
 
 - **`HALT` with an interrupt already pending:** the `HALT` bug of the real CPU is not modelled.
-- **`STOP`:** the CPU stops but cannot wake up, since there is no joypad yet.
+- **`STOP`:** not handled, do nothing (same as nop), it fetches the next instruction instead.
+- **`Timer`:** some cycle-level behaviour is not exact yet, so Blargg's instr_timing and mem_timing do not pass.
 
 ## Who did what
 

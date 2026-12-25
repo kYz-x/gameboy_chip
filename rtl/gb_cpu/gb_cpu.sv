@@ -28,7 +28,7 @@ module gb_cpu
     iduop_t idu_op;
     logic [4:0] irq_req;
     logic [4:0] irq_ack;
-    logic [4:0] alu_op;
+    aluop_t alu_op;
     logic [7:0] res;
     logic [3:0] flags_alu_in;
     logic [3:0] flags_alu_out;
