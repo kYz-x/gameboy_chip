@@ -701,7 +701,10 @@ module gb_ctrl
             OP_HALT: begin
                 if(|irq_req) do_fetch = 1'b1;         // stop and do not fetch until a irq is received
             end   
-
+            
+            OP_STOP: begin
+                $error("stop instruction not handled.");
+            end
 
             default : assert(0) else $error("invalid family: %h", d.opcode);
         endcase

@@ -165,6 +165,8 @@ module gb_decode
                     d.opcode  = OP_JR_IM8;
                 end
 
+                8'b00010000: d.opcode = OP_STOP;                  // stop
+ 
                 /* Block 1 */
                 8'b01??????: begin  
                     d.src1_r8 = OP_ZERO;               
