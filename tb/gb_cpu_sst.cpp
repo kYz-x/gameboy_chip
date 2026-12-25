@@ -173,6 +173,7 @@ private:
 
     std::string compare(const Json& want, const std::vector<Json>& cycles) {
         const size_t n = cycles.size();
+        const bool cb = cycles[0].arr[1].num == 0xcb;   // the 2nd M-cycle fetches the 2nd opcode byte
         for (size_t i = 0; i <= n; i++) {
             // Go to the clock that ends this M-cycle
             for (int k = 0; !top_.mcycle_en; k++) {
@@ -188,7 +189,8 @@ private:
                     return fmt("next opcode fetched from %04x, expected %04lx", addr, want["pc"]);
                 top_.rdata = 0;         // NOP: the next instruction does not matter
             } else {
-                if (i > 0 && top_.fetch)
+                if (cb && i == 1 && !top_.fetch) return "the opcode after the CB prefix is not fetched into IR";
+                if (i > (cb ? 1 : 0) && top_.fetch)
                     return fmt("instruction ends after %zu M-cycles, expected %zu", i, n);
                 const std::string& pins = cycles[i].arr[2].str;
                 const bool rd = pins[0] == 'r', wr = pins[1] == 'w';

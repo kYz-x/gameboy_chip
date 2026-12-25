@@ -15,6 +15,8 @@
 //   - An interrupt at the end of JP, JR, CALL, RET, RETI and RST (taken or not): it starts
 //     there and returns to the next instruction to run. RETI enables it with no delay; RET
 //     leaves IME alone.
+//   - CB instructions mixed with normal ones: the CB mode ends with the instruction, and an
+//     interrupt never starts between the prefix and the opcode.
 //
 // White-box: registers are read (and SP preset, since LD SP,nn does not exist yet) through
 // hierarchical names inside the DUT.
@@ -350,6 +352,62 @@ module gb_cpu_tb
             check_return(p, 16'h0100);
     endtask
 
+    /* ---- Program 4: CB instructions ---- */
+    // SingleStepTests runs one instruction after a reset, so it can't see a CB mode that lasts
+    // too long. Here every CB instruction is followed by a normal one.
+    task automatic prog_cb_mix();
+        string p = "CB mix";
+        setup_jump_irq(16'hC000);                          // HL = C000
+        mem[10]       = 8'h00;                             // no EI
+        mem[16'hC000] = 8'h81;
+        {mem[11], mem[12]} = {8'h3E, 8'h12};               // LD A,12
+        {mem[13], mem[14]} = {8'hCB, 8'h37};               // SWAP A       A = 21
+        mem[15]            = 8'h47;                        // LD B,A       B = 21
+        {mem[16], mem[17]} = {8'hCB, 8'h06};               // RLC [HL]     mem = 03
+        mem[18]            = 8'h4E;                        // LD C,[HL]    C = 03
+        {mem[19], mem[20]} = {8'hCB, 8'h3E};               // SRL [HL]     mem = 01
+        mem[21]            = 8'h3C;                        // INC A        A = 22
+
+        start_cpu();
+        run_mcycles(45);
+        expect8(p, "A", dut.u_gb_reg_file.rf.a, 8'h22);
+        expect8(p, "B", dut.u_gb_reg_file.rf.b, 8'h21);
+        expect8(p, "C", dut.u_gb_reg_file.rf.c, 8'h03);
+        expect8(p, "mem[C000]", mem[16'hC000], 8'h01);
+    endtask
+
+    // Interrupt pending before the prefix: the whole CB instruction runs, then the dispatch.
+    // A = 04 and mem[C000] = 81 before it.
+    task automatic prog_cb_irq(string p, logic [7:0] op, int mc, logic [7:0] exp_a,
+                               logic [7:0] exp_mem);
+        int i_vec;
+        setup_jump_irq(16'hC000);
+        mem[16'hC000]      = 8'h81;
+        {mem[11], mem[12]} = {8'hCB, op};
+
+        start_cpu();
+        run_mcycles(1);
+        timer = 1'b1;
+        run_mcycles(2);
+        timer = 1'b0;
+        run_mcycles(30);
+
+        i_vec = find_fetch(32'h50);
+        expect_t(p, i_vec >= 0, "no opcode fetch from the vector 0050");
+        if (i_vec >= 2) begin
+            expect_t(p, fetch_addr[i_vec - 1] == 12,
+                     $sformatf("last fetch before the vector is at %04h, expected 000C (the opcode after the prefix)",
+                               fetch_addr[i_vec - 1]));
+            if (fetch_addr[i_vec - 1] == 12)
+                expect_t(p, fetch_cyc[i_vec] - fetch_cyc[i_vec - 2] == mc + 5,
+                         $sformatf("%0d M-cycles from the prefix's fetch to the vector's, expected %0d + 5 (dispatch)",
+                                   fetch_cyc[i_vec] - fetch_cyc[i_vec - 2], mc));
+            check_return(p, 16'h000D);
+        end
+        expect8(p, "A", dut.u_gb_reg_file.rf.a, exp_a);
+        expect8(p, "mem[C000]", mem[16'hC000], exp_mem);
+    endtask
+
     initial begin
         if ($test$plusargs("dump")) begin
             $dumpfile("./build/gb_cpu/tb/gb_cpu_tb.vcd");
@@ -379,6 +437,9 @@ module gb_cpu_tb
         prog_jump_irq("interrupt at RET Z (not taken)", 2, 8'hC8, 16'h0100, 16'h0000, 16'h000C);
         prog_jump_irq("interrupt at RETI (no EI)",     4, 8'hD9, 16'h0100, 16'h0000, 16'h0234, SP_INIT + 2, 1'b0);
         prog_ret_ime0();
+        prog_cb_mix();
+        prog_cb_irq("interrupt at SWAP A",   8'h37, 2, 8'h40, 8'h81);
+        prog_cb_irq("interrupt at RLC [HL]", 8'h06, 4, 8'h04, 8'h03);
 
         if (errors != 0) $fatal(1, "gb_cpu_tb: %0d of %0d checks FAILED", errors, checks);
         $display("gb_cpu_tb: all %0d checks passed", checks);

@@ -118,7 +118,8 @@ package gb_cpu_pkg;
         OP_CALL_IM16,
         OP_RET_RETI,
         OP_RET_CC,
-        OP_RST
+        OP_RST,
+        OP_CB_PREFIX
     } opcode_t;
 
     /* ---- Control / bus types ---- */
@@ -150,7 +151,6 @@ package gb_cpu_pkg;
         logic        wr_pc_addr;
         wridudst_t   wr_idu_dst;
         logic [7:0]  addr_val;
-        logic        cb_mode;
     } ctrl_sig_t; 
 
     typedef struct packed {   

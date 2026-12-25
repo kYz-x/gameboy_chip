@@ -36,3 +36,5 @@ e8                          # ADD SP,e
 f8                          # LD HL,SP+e
 f9                          # LD SP,HL
 f3 fb                       # DI EI
+
+cb00-cb3f                   # RLC RRC RL RR SLA SRA SWAP SRL, on r and [HL]

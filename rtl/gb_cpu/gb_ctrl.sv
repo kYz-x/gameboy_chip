@@ -26,7 +26,7 @@ module gb_ctrl
     /* ALU */
     output logic [4:0] alu_op
 );
-    logic cb_mode, do_fetch, do_alu, ime, ime_next;
+    logic cb_mode, cb_mode_next, do_fetch, do_alu, ime, ime_next;
     logic in_irq, in_irq_next, do_load_im8, do_load_im16, cond_ok;
     addrsel_t fetch_addr;
     dec_sig_t d;
@@ -39,9 +39,6 @@ module gb_ctrl
         .cb_mode(cb_mode),
         .d(d)
     );
-
-    /* TODO */
-    assign cb_mode = '0;
 
     assign opcode = in_irq ? OP_IRQ : d.opcode;
 
@@ -60,7 +57,6 @@ module gb_ctrl
         cs.wr_pc_addr     = '0;
         cs.wr_idu_dst     = IDU_NONE;
         cs.addr_val       = '0;
-        cs.cb_mode        = '0;
         cs.clr_z          = '0;
         alu_op            = ALU_ADD;
         idu_op            = IDU_OP_OFF;
@@ -73,6 +69,7 @@ module gb_ctrl
         do_load_im8       = '0;
         do_load_im16      = '0;
         fetch_addr        = ADR_PC;
+        cb_mode_next      = cb_mode;
 
         unique case (opcode) 
             OP_IRQ: begin
@@ -137,8 +134,9 @@ module gb_ctrl
 
             // ALU 8-bits (including LD r8, r8)
             OP_ALU8: begin                          // r8 <- r8 op r8, Fetch
-                do_alu   = 1'b1;
-                do_fetch = 1'b1;
+                cb_mode_next = 1'b0;                // clear if it was a cb prefixed instruction
+                do_alu       = 1'b1;
+                do_fetch     = 1'b1;
             end
 
             // ALU 8-bits (indirect addressing)
@@ -172,7 +170,10 @@ module gb_ctrl
                         cs.bus_rw     = BUS_WRITE;
                         m_step_next   = 4'd2;
                     end
-                    4'd2: do_fetch    = 1'b1;
+                    4'd2: begin
+                        cb_mode_next = 1'b0;                // clear if it was a cb prefixed instruction
+                        do_fetch    = 1'b1;
+                    end
                     default: assert(0) else $error ("wrong value of m_step: %d", m_step);
                 endcase
             end
@@ -681,7 +682,10 @@ module gb_ctrl
                     default : assert(0) else $error("wrong value of m_step: %d", m_step);
                 endcase
 
-                
+            OP_CB_PREFIX: begin
+                cb_mode_next  = 1'b1;
+                do_fetch      = 1'b1;
+            end
 
             OP_EI: begin
                 ime_next = 1'b1;
@@ -720,7 +724,7 @@ module gb_ctrl
 
         /* Fetch requested */
         if (do_fetch) begin
-            if (|irq_req && ime && (opcode != OP_DI)) begin     // dispatch irq begins if IME is set but not if DI is executed.
+            if (|irq_req && ime && (opcode != OP_DI) && (!cb_mode_next)) begin     // dispatch irq begins if IME is set but not if DI is executed.
                 in_irq_next = 1'b1;
                 ime_next = 1'b0;
                 cs.addr_sel   = fetch_addr;                     // prepare pc for after the interrupt handling if not equal to itself     
@@ -753,10 +757,12 @@ module gb_ctrl
             m_step       <= '0;
             in_irq       <= '0;
             ime          <= '0;
+            cb_mode      <= '0;
         end else if (mcycle_en) begin
             m_step       <= m_step_next;
             in_irq       <= in_irq_next;
             ime          <= ime_next;
+            cb_mode      <= cb_mode_next;
         end
     end
 

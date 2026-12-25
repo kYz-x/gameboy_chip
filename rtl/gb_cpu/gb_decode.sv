@@ -25,6 +25,8 @@ module gb_decode
         d.set_ime  = '0;
         d.addr_val = '0;
 
+
+        /*** Non-CB Prefix ***/
         if (!cb_mode)
             unique casez(ir) 
                 /* Block 0 */
@@ -273,6 +275,8 @@ module gb_decode
                     endcase
                 end
 
+                8'b11001011: d.opcode = OP_CB_PREFIX;   // cb prefix
+
                 8'b111?0010: begin
                     d.addr_sel = ADR_FF_C;
                     if (ir[4]) begin                    // ldh a, [c]
@@ -337,6 +341,27 @@ module gb_decode
 
                 default: assert(0) else $error("invalid opcode: %08h", ir);
             endcase
+
+        /*** CB Prefix ***/
+        else         
+            unique casez(ir) 
+                8'b00??????: begin         
+                    d.alu_op  = aluop_t'({2'b01, ir[5:3]});    
+                    d.flags_mask = 4'b1111; 
+
+                    if (ir[2:0] == 3'd6) begin            // ALU8 [HL]
+                        d.addr_sel = ADR_HL;
+                        d.src1_r8  = OP_Z;
+                        d.opcode   = OP_ALU8_MEM_2_MEM;
+                    end else begin                        // ALU8 r8                   
+                        d.src1_r8 = opsel_t'(ir[2:0]);
+                        d.dst_r8  = wrregsel_t'(ir[2:0]);
+                        d.opcode = OP_ALU8;
+                    end
+                end
+
+                default: assert(0) else $error("invalid opcode after cb prefix: %08h", ir);
+            endcase 
     end
 
 endmodule
