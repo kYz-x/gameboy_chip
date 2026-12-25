@@ -616,6 +616,73 @@ module gb_ctrl
                     default : assert(0) else $error("wrong value of m_step: %d", m_step);
                 endcase
 
+            OP_RET_CC:
+                unique case (m_step)
+                    4'd0: begin
+                        cs.addr_sel = ADR_ZERO;       // addr bus value, as in Gekkio
+                        m_step_next = 4'd1;
+                    end
+                    4'd1: begin                       // cond ok: Z <- mem[SP], SP <- SP + 1
+                        if (cond_ok) begin
+                            cs.addr_sel   = ADR_SP;
+                            cs.wr_bus_dst = BUS_Z;
+                            cs.bus_rw     = BUS_READ;
+                            cs.wr_idu_dst = IDU_SP;
+                            idu_op        = IDU_OP_INC;
+                            m_step_next   = 4'd2;
+                        end else begin                // cond nok: fetch next instruction
+                            do_fetch = 1'b1;
+                        end
+                    end
+                    4'd2: begin                       // W <- mem[SP], SP <- SP + 1 
+                        cs.addr_sel   = ADR_SP;
+                        cs.wr_bus_dst = BUS_W;
+                        cs.bus_rw     = BUS_READ;
+                        cs.wr_idu_dst = IDU_SP;
+                        idu_op        = IDU_OP_INC;
+                        m_step_next   = 4'd3;
+                    end
+                    4'd3: begin                       // PC <- WZ
+                        cs.addr_sel   = ADR_ZERO;     // addr bus value, as in Gekkio
+                        cs.wr_r16_sel = R16_PC;
+                        m_step_next   = 4'd4;
+                    end
+                    4'd4: begin 
+                        do_fetch    = 1'b1; 
+                    end 
+                    default : assert(0) else $error("wrong value of m_step: %d", m_step);
+                endcase
+
+            OP_RST:
+                unique case (m_step)
+                    4'd0: begin                      
+                        cs.addr_sel   = ADR_SP;
+                        cs.wr_idu_dst = IDU_SP;
+                        idu_op        = IDU_OP_DEC;
+                        m_step_next   = 4'd1;
+                    end
+                    4'd1: begin                       // mem[SP] <- PCH, SP <- SP - 1
+                        cs.data_sel   = DAT_PCH;
+                        cs.addr_sel   = ADR_SP;
+                        cs.wr_idu_dst = IDU_SP;
+                        cs.bus_rw     = BUS_WRITE;
+                        idu_op        = IDU_OP_DEC;
+                        m_step_next   = 4'd2;
+                    end
+                    4'd2: begin                       // mem[SP] <- PCL, PC <- addr_val
+                        cs.data_sel   = DAT_PCL;
+                        cs.addr_sel   = ADR_SP;
+                        cs.bus_rw     = BUS_WRITE;
+                        cs.addr_val   = d.addr_val;
+                        cs.wr_pc_addr = 1'b1;
+                        m_step_next   = 4'd3;
+                    end
+                    4'd3: do_fetch = 1'b1;
+                    default : assert(0) else $error("wrong value of m_step: %d", m_step);
+                endcase
+
+                
+
             OP_EI: begin
                 ime_next = 1'b1;
                 do_fetch = 1'b1;

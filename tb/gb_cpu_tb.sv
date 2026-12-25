@@ -12,8 +12,9 @@
 //   - Final register and memory values (the data path: ALU, reg file, IDU, bus).
 //   - One interrupt end to end: IE written through the bus, EI, a timer edge, dispatch to
 //     0x50, the return address on the stack, IF cleared, IME 0, the handler runs.
-//   - An interrupt at the end of JP nn, JP HL and JR (taken or not): taken there, returning to
-//     the next instruction to run.
+//   - An interrupt at the end of JP, JR, CALL, RET, RETI and RST (taken or not): it starts
+//     there and returns to the next instruction to run. RETI enables it with no delay; RET
+//     leaves IME alone.
 //
 // White-box: registers are read (and SP preset, since LD SP,nn does not exist yet) through
 // hierarchical names inside the DUT.
@@ -265,20 +266,27 @@ module gb_cpu_tb
         return -1;
     endfunction
 
-    task automatic check_return(string p, logic [15:0] ret);
-        expect_t(p, {mem[SP_INIT - 1], mem[SP_INIT - 2]} === ret,
+    // sp: SP before the push
+    task automatic check_return(string p, logic [15:0] ret, logic [15:0] sp = SP_INIT);
+        expect_t(p, {mem[sp - 16'd1], mem[sp - 16'd2]} === ret,
                  $sformatf("return address on the stack = %02h%02h, expected %04h",
-                           mem[SP_INIT - 1], mem[SP_INIT - 2], ret));
+                           mem[sp - 16'd1], mem[sp - 16'd2], ret));
     endtask
 
     // The timer interrupt is already pending when EI runs, so it must be taken at the end of
     // the instruction after EI: the jump. The target itself must not run first.
     // operand: the bytes after the opcode, low byte first. ret: the expected return address.
+    // sp: SP after the jump. ei = 0: no EI before it (RETI has to enable the interrupt itself).
+    // The word at SP_INIT is 0234, for RET to pop.
     task automatic prog_jump_irq(string p, int mc, logic [7:0] op, logic [15:0] hl,
-                                 logic [15:0] operand, logic [15:0] ret);
+                                 logic [15:0] operand, logic [15:0] ret,
+                                 logic [15:0] sp = SP_INIT, bit ei = 1'b1);
         int i_jump, i_vec;
         setup_jump_irq(hl);
         {mem[11], mem[12], mem[13]} = {op, operand[7:0], operand[15:8]};    // unused bytes are NOPs
+
+        {mem[SP_INIT], mem[SP_INIT + 16'd1]} = {8'h34, 8'h02};
+        if (!ei) mem[10] = 8'h00;
 
         start_cpu();
         run_mcycles(1);
@@ -299,8 +307,26 @@ module gb_cpu_tb
                 expect_t(p, fetch_cyc[i_vec] - fetch_cyc[i_jump] == mc + 5,
                          $sformatf("%0d M-cycles from the jump's fetch to the vector's, expected %0d (jump) + 5 (dispatch)",
                                    fetch_cyc[i_vec] - fetch_cyc[i_jump], mc));
-            check_return(p, ret);
+            check_return(p, ret, sp);
         end
+    endtask
+
+    // RET with IME = 0: the pending interrupt must stay pending.
+    task automatic prog_ret_ime0();
+        string p = "RET with IME = 0";
+        setup_jump_irq(16'h0100);
+        mem[10] = 8'h00;                                                    // no EI
+        mem[11] = 8'hC9;                                                    // RET
+        {mem[SP_INIT], mem[SP_INIT + 16'd1]} = {8'h34, 8'h02};
+
+        start_cpu();
+        run_mcycles(1);
+        timer = 1'b1;
+        run_mcycles(2);
+        timer = 1'b0;
+        run_mcycles(30);
+        expect_t(p, find_fetch(32'h0234) >= 0, "RET never reached 0234");
+        expect_t(p, find_fetch(32'h50) < 0, "interrupt taken: RET must not enable interrupts");
     endtask
 
     // JP HL jumping to itself: only an interrupt can get out of the loop.
@@ -343,6 +369,16 @@ module gb_cpu_tb
         prog_jump_irq("interrupt at JR NZ (taken)",  3, 8'h20, 16'h0100, 16'h007E, 16'h008B);
         prog_jump_irq("interrupt at JR Z (not taken)", 2, 8'h28, 16'h0100, 16'h007E, 16'h000D);
         prog_jp_hl_loop();
+        prog_jump_irq("interrupt at CALL",             6, 8'hCD, 16'h0100, 16'h0234, 16'h0234, SP_INIT - 2);
+        check_return("CALL's own push", 16'h000E);
+        prog_jump_irq("interrupt at CALL Z (not taken)", 3, 8'hCC, 16'h0100, 16'h0234, 16'h000E);
+        prog_jump_irq("interrupt at RST 28",           4, 8'hEF, 16'h0100, 16'h0000, 16'h0028, SP_INIT - 2);
+        check_return("RST's own push", 16'h000C);
+        prog_jump_irq("interrupt at RET",              4, 8'hC9, 16'h0100, 16'h0000, 16'h0234, SP_INIT + 2);
+        prog_jump_irq("interrupt at RET NZ (taken)",   5, 8'hC0, 16'h0100, 16'h0000, 16'h0234, SP_INIT + 2);
+        prog_jump_irq("interrupt at RET Z (not taken)", 2, 8'hC8, 16'h0100, 16'h0000, 16'h000C);
+        prog_jump_irq("interrupt at RETI (no EI)",     4, 8'hD9, 16'h0100, 16'h0000, 16'h0234, SP_INIT + 2, 1'b0);
+        prog_ret_ime0();
 
         if (errors != 0) $fatal(1, "gb_cpu_tb: %0d of %0d checks FAILED", errors, checks);
         $display("gb_cpu_tb: all %0d checks passed", checks);

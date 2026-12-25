@@ -23,6 +23,7 @@ module gb_decode
         d.data_lo = DAT_ZERO;
         d.cond_sel = CC_ALWAYS;
         d.set_ime  = '0;
+        d.addr_val = '0;
 
         if (!cb_mode)
             unique casez(ir) 
@@ -212,6 +213,11 @@ module gb_decode
                     d.opcode  = OP_ALU_IM8;
                 end
 
+                8'b110??000: begin                      // ret cc
+                    d.cond_sel = cc_t'(ir[4:3]); 
+                    d.opcode   = OP_RET_CC;
+                end
+
                 8'b110?1001: begin                      // reti, ret
                     d.set_ime  = ir[4];
                     d.opcode   = OP_RET_RETI;
@@ -235,6 +241,11 @@ module gb_decode
                 end
                 
                 8'b11001101: d.opcode = OP_CALL_IM16;   // call im16
+
+                8'b11???111: begin                               // rst tgt3
+                    d.addr_val = {2'b00, ir[5:3], 3'b000};
+                    d.opcode   = OP_RST;
+                end
 
                 8'b11??0?01: begin                               // PUSH, POP
                     d.opcode  = (ir[2]) ? OP_PUSH : OP_POP;

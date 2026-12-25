@@ -25,6 +25,8 @@ c3 e9                       # JP nn   JP HL
 c2 ca d2 da                 # JP cc,nn
 cd c4 cc d4 dc              # CALL nn   CALL cc,nn
 c9 d9                       # RET   RETI
+c0 c8 d0 d8                 # RET cc
+c7 cf d7 df e7 ef f7 ff     # RST
 c5 d5 e5 f5                 # PUSH rr
 c6 ce d6 de e6 ee f6 fe     # ALU A,n
 e2 f2                       # LDH [C],A   LDH A,[C]
