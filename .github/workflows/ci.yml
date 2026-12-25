@@ -1,0 +1,81 @@
+# Lint and tests on every push to main and every pull request.
+# Written by Claude.
+#
+# Three independent jobs, in the Verilator image of the version used for development:
+#   modules  lint, and each module's testbench
+#   sst      SingleStepTests on gb_cpu, about 1000 cases per opcode
+#   roms     Blargg's 11 cpu_instrs ROMs on gb_cpu and gb_timer
+# The test data is not in the repo: it is downloaded from its public source at a fixed
+# version, then cached.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  modules:
+    runs-on: ubuntu-latest
+    container: verilator/verilator:v5.054
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint every module
+        run: make
+      - name: Test every module
+        run: make test-all
+
+  sst:
+    runs-on: ubuntu-latest
+    container: verilator/verilator:v5.054
+    timeout-minutes: 20
+    env:
+      SM83_SHA: f9c30210245dd691661db39f5ace022c465ecc2f
+    steps:
+      - uses: actions/checkout@v7
+      - name: Restore the test data
+        id: data
+        uses: actions/cache@v6
+        with:
+          path: testdata
+          key: sm83-${{ env.SM83_SHA }}
+      - name: Download the test data
+        if: steps.data.outputs.cache-hit != 'true'
+        run: |
+          apt-get update && apt-get install -y --no-install-recommends curl
+          mkdir -p testdata
+          curl -fsSL --retry 3 -o sm83.tar.gz "https://codeload.github.com/SingleStepTests/sm83/tar.gz/$SM83_SHA"
+          tar -xzf sm83.tar.gz -C testdata --strip-components=1
+      - name: SingleStepTests
+        run: make sst SST_DIR=testdata/v1
+
+  roms:
+    runs-on: ubuntu-latest
+    container: verilator/verilator:v5.054
+    timeout-minutes: 20
+    env:
+      ROMS_VERSION: v7.0
+      ROMS_SHA256: b9a9d7a1075aa35a3d07c07c34974048672d8520dca9e07a50178f5860c3832c
+    steps:
+      - uses: actions/checkout@v7
+      - name: Restore the ROMs
+        id: data
+        uses: actions/cache@v6
+        with:
+          path: testdata
+          key: roms-${{ env.ROMS_SHA256 }}
+      - name: Download the ROMs
+        if: steps.data.outputs.cache-hit != 'true'
+        run: |
+          apt-get update && apt-get install -y --no-install-recommends curl unzip
+          mkdir -p testdata
+          curl -fsSL --retry 3 -o roms.zip "https://github.com/c-sp/game-boy-test-roms/releases/download/$ROMS_VERSION/game-boy-test-roms-$ROMS_VERSION.zip"
+          echo "$ROMS_SHA256  roms.zip" | sha256sum -c -
+          unzip -q roms.zip 'blargg/cpu_instrs/*' -d testdata
+      - name: cpu_instrs ROMs
+        run: make roms ROM_DIR=testdata/blargg/cpu_instrs/individual
