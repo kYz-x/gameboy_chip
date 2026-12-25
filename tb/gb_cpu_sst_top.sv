@@ -1,11 +1,14 @@
-// Wrapper around gb_cpu for the SingleStepTests testbench (tb/gb_cpu_sst.cpp).
+// Wrapper around gb_cpu for the C++ testbenches: SingleStepTests (tb/gb_cpu_sst.cpp) and test
+// ROMs (tb/gb_cpu_rom.cpp).
 // Written by Claude.
 //
 // White-box: the CPU state is preset and read through hierarchical names, so the RTL needs
 // no debug port. Everything the C++ side knows about the inside of the DUT is in this file.
 module gb_cpu_sst_top
     import gb_cpu_pkg::*;
-(
+#(
+    parameter bit RTL_TIMER = 1'b0      // 1: gb_timer answers at FF04 to FF07 (test ROMs)
+) (
     input  logic        clk,
     input  logic        rst_n,
 
@@ -33,20 +36,38 @@ module gb_cpu_sst_top
 );
     bus_miso_if_t bi;
     bus_mosi_if_t bo;
+    logic         timer;
 
     gb_cpu dut (
         .clk    (clk),
         .rst_n  (rst_n),
         .vblank (1'b0),
         .lcd    (1'b0),
-        .timer  (1'b0),
+        .timer  (timer),
         .serial (1'b0),
         .joypad (1'b0),
         .bi     (bi),
         .bo     (bo)
     );
 
-    assign bi.data   = rdata;
+    // Without gb_timer, FF04 to FF07 are plain memory, as SingleStepTests expects
+    if (RTL_TIMER) begin : g_timer
+        bus_miso_if_t timer_bo;
+
+        gb_timer u_gb_timer (
+            .clk     (clk),
+            .rst_n   (rst_n),
+            .m_cycle (dut.mcycle_en),
+            .irq     (timer),
+            .bi      (bo),
+            .bo      (timer_bo)
+        );
+        assign bi.data = (bo.addr[15:2] == 14'h3FC1) ? timer_bo.data : rdata;
+    end else begin : g_no_timer
+        assign timer   = 1'b0;
+        assign bi.data = rdata;
+    end
+
     assign addr      = bo.addr;
     assign wdata     = bo.data;
     assign rd        = (bo.rw == BUS_READ);

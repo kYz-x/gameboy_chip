@@ -6,6 +6,8 @@
 #   make sst                         run SingleStepTests on gb_cpu, for the opcodes in
 #                                    tb/gb_cpu_sst_opcodes.txt
 #   make sst OPS="06 80-87"          same, for these opcodes only
+#   make roms                        run Blargg's 11 cpu_instrs ROMs on gb_cpu
+#   make roms ROM=path/to/rom.gb     same, for one ROM (TRACE=file writes its instructions)
 ifdef DUT
 $(error Unknown variable DUT: use DUT_NAME=$(DUT))
 endif
@@ -24,6 +26,7 @@ gb_ctrl_FILES     := gb_cpu_pkg.sv gb_decode.sv gb_ctrl.sv
 gb_decode_FILES   := gb_cpu_pkg.sv gb_decode.sv
 gb_mcycle_FILES   := gb_mcycle.sv
 gb_cpu_FILES      := gb_cpu_pkg.sv gb_decode.sv gb_mcycle.sv gb_ctrl.sv gb_reg_file.sv gb_alu.sv gb_irq.sv gb_idu.sv gb_cpu.sv
+gb_timer_FILES    := gb_cpu_pkg.sv ../gb_timer.sv
 
 ifeq ($(strip $($(DUT_NAME)_FILES)),)
 $(error Unknown DUT_NAME '$(DUT_NAME)': add a $(DUT_NAME)_FILES entry to the Makefile)
@@ -54,13 +57,13 @@ FLAGS     := --binary --assert --trace -j 0 --Wall --Wno-UNUSED
 
 # 'make' only compiles the RTL (no testbenches). 'make test-all' runs them.
 # In both, a failure does not stop the rest and the failures are listed last.
-MODULES  := gb_alu gb_reg_file gb_irq gb_idu gb_ctrl gb_decode gb_mcycle gb_cpu
-TESTED   := $(strip $(foreach m,$(MODULES),$(if $(wildcard tb/$(m)_tb.sv tb/$(m)_vec_tb.cpp),$(m))))
-UNTESTED := $(filter-out $(TESTED),$(MODULES))
-SOURCED  := $(strip $(foreach m,$(MODULES),$(if $(shell grep -s '^module' $(RTL_DIR)/$(m).sv),$(m))))
+MODULES  := gb_alu gb_reg_file gb_irq gb_idu gb_ctrl gb_decode gb_mcycle gb_cpu gb_timer
+SOURCED  := $(strip $(foreach m,$(MODULES),$(if $(shell grep -s '^module' $(RTL_DIR)/$(lastword $($(m)_FILES))),$(m))))
+TESTED   := $(strip $(foreach m,$(SOURCED),$(if $(wildcard tb/$(m)_tb.sv tb/$(m)_vec_tb.cpp),$(m))))
+UNTESTED := $(filter-out $(TESTED),$(SOURCED))
 .DEFAULT_GOAL := all
 
-.PHONY: all compile test-all lint model-check vectors test-vec test schematic synth clean run run-x sst
+.PHONY: all compile test-all lint model-check vectors test-vec test schematic synth clean run run-x sst roms
 
 all: compile
 
@@ -90,8 +93,9 @@ test-all:
 
 # 'run' simulates the SV testbench if there is one, otherwise the vector one.
 ifneq ($(wildcard $(TB_FILE)),)
+# +dump writes the waveform to $(BUILD)/tb/$(TB_NAME).vcd. 'run-x' does not, to keep this one.
 run: $(EXEC)
-	$(EXEC)
+	$(EXEC) +dump
 else ifneq ($(wildcard tb/$(DUT_NAME)_vec_tb.cpp),)
 run: test-vec
 else
@@ -149,6 +153,29 @@ sst: $(SST_BUILD)/x0/gb_cpu_sst $(SST_BUILD)/x1/gb_cpu_sst
 	for x in 0 1; do \
 	    echo "=== 'x = $$x"; \
 	    $(SST_BUILD)/x$$x/gb_cpu_sst "$(SST_DIR)" tb/gb_cpu_sst_opcodes.txt $(OPS) || status=1; \
+	done; \
+	exit $$status
+
+# --- Test ROMs on gb_cpu: Blargg's cpu_instrs, result read from the serial port ---
+# The timer is the RTL one, gb_timer. Runs twice, with 'x as 0 then as 1.
+ROM_DIR   ?= ../goldenboy/tests/data/roms/blargg/cpu_instrs/individual
+ROM       ?= $(ROM_DIR)
+TRACE     ?=
+ROM_BUILD := build/gb_cpu/rom
+ROM_RTL   := $(addprefix $(RTL_DIR)/,$(gb_cpu_FILES)) $(RTL_DIR)/../gb_timer.sv tb/gb_cpu_sst_top.sv
+
+$(ROM_BUILD)/x%/gb_cpu_rom: $(ROM_RTL) tb/gb_cpu_rom.cpp
+	mkdir -p $(dir $@)
+	verilator --cc --exe --build --assert -j 0 -O3 -Wall --Wno-UNUSED --Wno-MULTIDRIVEN --x-assign $* \
+	    --top-module gb_cpu_sst_top -GRTL_TIMER=1 -CFLAGS "-std=c++17 -O2 -DVL_USER_STOP" \
+	    -Mdir $(dir $@) -o gb_cpu_rom $(ROM_RTL) $(CURDIR)/tb/gb_cpu_rom.cpp
+
+roms: $(ROM_BUILD)/x0/gb_cpu_rom $(ROM_BUILD)/x1/gb_cpu_rom
+	@test -e "$(ROM)" || { echo "no ROM at $(ROM): run scripts/fetch_tests.sh in goldenboy, or set ROM_DIR or ROM"; exit 1; }
+	@status=0; \
+	for x in 0 1; do \
+	    echo "=== 'x = $$x"; \
+	    $(ROM_BUILD)/x$$x/gb_cpu_rom "$(ROM)" $(if $(TRACE),"$(TRACE)") || status=1; \
 	done; \
 	exit $$status
 
