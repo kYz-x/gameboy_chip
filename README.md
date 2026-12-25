@@ -17,7 +17,7 @@ Verilator has no `X` value, so it can hide a bug that depends on one. SingleStep
 
 ## Architecture
 
-![Block diagram of the CPU and the timer](docs/gb_cpu_architecture.svg)
+![Block diagram of the CPU](docs/gb_cpu_architecture.svg)
 
 | Module | Role |
 |---|---|
@@ -70,7 +70,7 @@ make roms ROM_DIR=build/roms/blargg/cpu_instrs/individual
 ## Known limitations
 
 - **`HALT` with an interrupt already pending:** the `HALT` bug of the real CPU is not modelled.
-- **`STOP`:** not handled, do nothing (same as nop), it fetches the next instruction instead.
+- **`STOP`:** not handled (until the joypad is implemented), treated as a NOP: the CPU goes on to the next instruction.
 - **`Timer`:** some cycle-level behaviour is not exact yet, so Blargg's instr_timing and mem_timing do not pass.
 
 ## Who did what
