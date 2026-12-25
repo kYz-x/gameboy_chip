@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/kYz-x/gameboy_chip/actions/workflows/ci.yml/badge.svg)](https://github.com/kYz-x/gameboy_chip/actions/workflows/ci.yml)
 
-The original Game Boy (DMG) in SystemVerilog, built for hobby purposes. The SM83 CPU, its interrupt controller and the timer work today. Graphics, sound, joypad and cartridge support are not there yet.
+The original Game Boy (DMG) in SystemVerilog, built for hobby purposes. The SM83 CPU, its interrupt controller and the timer work today (see gb_cpu.sv for current top level, gameboy_chip.sv is just a placeholder at the moment). Graphics, sound, joypad and cartridge support are not there yet.
 
 ## Results
 
@@ -38,6 +38,21 @@ Everything runs on one clock. An M-cycle is 4 clocks, and an enable that is high
 **One shared fetch block.** An instruction never fetches by itself: it raises a request in its last M-cycle. The block that answers it also checks for interrupts, so no instruction can skip that check.
 
 **A separate 16-bit increment unit.** In one M-cycle, the ALU can compute a result while the IDU moves `PC` to the next opcode. It also gives `INC rr`, `DEC rr` and the stack pointer updates without using the ALU.
+
+## Place and route
+
+Out of curiosity, I ran gb_cpu (without the timer) through place and route with Claude's help, using LibreLane's default settings and no RTL tuning for speed or area. I selected gb_cpu, taken from RTL to GDS on the open SkyWater 130 nm process (sky130) with [LibreLane](https://github.com/librelane/librelane) 3.1.1. The configuration is in [pnr/](pnr/config.yaml).
+
+<img src="pnr/gb_cpu_layout.png" alt="Layout of gb_cpu on sky130" width="500">
+
+| | |
+|---|---|
+| Clock | 45 MHz, setup and hold met in all 9 timing corners (the DMG runs at 4.19 MHz) |
+| Standard cells | 3,301, including 163 flip-flops |
+| Die area | 0.047 mm² (210 × 221 µm) |
+| DRC, LVS, antenna | clean |
+
+The 45 MHz is conservative: every path is timed as if it had one clock, although most have a whole M-cycle. Some slew, capacitance and fanout limits are still exceeded, so this is not ready for tapeout.
 
 ## Running it
 
@@ -75,7 +90,7 @@ make roms ROM_DIR=build/roms/blargg/cpu_instrs/individual
 
 ## Who did what
 
-I designed the architecture and wrote the RTL. I used Claude (AI) for verification, scripting and review.
+I designed the architecture and wrote the RTL. I used Claude (AI) for verification, scripting, review and P&R.
 
 ## Next steps
 

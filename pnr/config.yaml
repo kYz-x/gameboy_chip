@@ -1,0 +1,24 @@
+# LibreLane 3.1.1 configuration: gb_cpu on sky130. Written by Claude.
+# Inside the LibreLane nix-shell, from the repo root:  librelane pnr/config.yaml
+# Results go to pnr/runs/.
+#
+# 45 MHz result: laid out for 18 ns, signed off at 22 ns. The first command ends with setup
+# violations at 18 ns; that is expected, the second one signs the same layout off at 22 ns.
+#   librelane pnr/config.yaml -c CLOCK_PERIOD=18 --run-tag full_18ns
+#   librelane pnr/config.yaml -c CLOCK_PERIOD=22 --run-tag layout18_signoff22 \
+#     --from OpenROAD.STAPostPNR -i pnr/runs/full_18ns/56-openroad-stapostpnr/state_in.json
+DESIGN_NAME: gb_cpu
+CLOCK_PORT: clk
+CLOCK_PERIOD: 238        # ns: 4.19 MHz, the DMG clock
+
+USE_SLANG: true
+VERILOG_FILES:           # package first
+  - dir::../rtl/gb_cpu/gb_cpu_pkg.sv
+  - dir::../rtl/gb_cpu/gb_decode.sv
+  - dir::../rtl/gb_cpu/gb_mcycle.sv
+  - dir::../rtl/gb_cpu/gb_ctrl.sv
+  - dir::../rtl/gb_cpu/gb_reg_file.sv
+  - dir::../rtl/gb_cpu/gb_alu.sv
+  - dir::../rtl/gb_cpu/gb_irq.sv
+  - dir::../rtl/gb_cpu/gb_idu.sv
+  - dir::../rtl/gb_cpu/gb_cpu.sv

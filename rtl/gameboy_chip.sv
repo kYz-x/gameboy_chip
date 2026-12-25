@@ -13,6 +13,8 @@ module gameboy_chip  #(
 
     logic [WIDTH-1:0] data_out_reg;
 
+    /**** PLACEHOLDER (see gb_cpu.sv) ****/
+
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             data_out_reg <= '0;
