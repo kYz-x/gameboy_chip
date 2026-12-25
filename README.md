@@ -1,2 +1,92 @@
+<!-- Draft written by Claude. -->
 # gameboy_chip
-Implementation of a Game Boy in SystemVerilog (for learning and hobby purposes). Claude IA only does verification and scripting.
+
+[![CI](https://github.com/kYz-x/gameboy_chip/actions/workflows/ci.yml/badge.svg)](https://github.com/kYz-x/gameboy_chip/actions/workflows/ci.yml)
+
+The original Game Boy (DMG) in SystemVerilog, built to learn RTL design. The SM83 CPU, its interrupt controller and the timer work today. Graphics, sound, joypad and cartridge support are not there yet.
+
+## Results
+
+| Test | What it checks | Result |
+|---|---|---|
+| [SingleStepTests](https://github.com/SingleStepTests/sm83) | 498 opcodes, about 1000 random cases each: registers, memory and every bus cycle | all pass |
+| Blargg's `cpu_instrs` | 11 test ROMs, run on the CPU and the timer | 11 of 11 pass |
+| ALU vectors | 1.2 million vectors from a Python reference model | all pass |
+| Module testbenches | each module alone, plus interrupts and `HALT` on the whole CPU | all pass |
+
+Verilator has no `X` value, so it can hide a bug that depends on one. SingleStepTests, the ROMs and the SystemVerilog testbenches therefore run twice, with every `'x` replaced by 0 and then by 1.
+
+## Architecture
+
+![Block diagram of the CPU and the timer](docs/gb_cpu_architecture.svg)
+
+| Module | Role |
+|---|---|
+| [gb_decode](rtl/gb_cpu/gb_decode.sv) | turns an opcode into an instruction family and its operands |
+| [gb_ctrl](rtl/gb_cpu/gb_ctrl.sv) | sequences each family, one M-cycle at a time, and starts interrupts |
+| [gb_reg_file](rtl/gb_cpu/gb_reg_file.sv) | registers, operand selection and bus interface |
+| [gb_alu](rtl/gb_cpu/gb_alu.sv) | 8-bit arithmetic, logic, rotates and bit operations |
+| [gb_idu](rtl/gb_cpu/gb_idu.sv) | 16-bit increment and decrement, on the address bus |
+| [gb_irq](rtl/gb_cpu/gb_irq.sv) | `IF` and `IE` registers, interrupt edge detection |
+| [gb_mcycle](rtl/gb_cpu/gb_mcycle.sv) | M-cycle enable |
+| [gb_timer](rtl/gb_timer.sv) | `DIV`, `TIMA`, `TMA` and `TAC` |
+
+Everything runs on one clock. An M-cycle is 4 clocks, and an enable that is high for one clock in four updates the state. As on the real CPU, the last M-cycle of an instruction also fetches the next opcode.
+
+## Design decisions
+
+**The decoder says what, the sequencer says when.** The decoder is purely combinational and groups opcodes into families that share the same M-cycle sequence. `LD r,r`, `ADD A,r` and `RLCA` are one family, for example. A new opcode often needs only a decoder entry.
+
+**One shared fetch block.** An instruction never fetches by itself: it raises a request in its last M-cycle. The block that answers it also checks for interrupts, so no instruction can skip that check.
+
+**A separate 16-bit increment unit.** In one M-cycle, the ALU can compute a result while the IDU moves `PC` to the next opcode. It also gives `INC rr`, `DEC rr` and the stack pointer updates without using the ALU.
+
+## Running it
+
+You need Verilator (developed with 5.054), a C++17 compiler, Python 3 and make.
+
+```sh
+make                          # lint every module
+make test-all                 # run every module's testbench
+make test DUT_NAME=gb_timer   # lint and test one module
+```
+
+`make run` and `make test` write a waveform for the SystemVerilog testbenches, in `build/<module>/tb/`.
+
+The two CPU test suites need data that is not in this repo:
+
+```sh
+mkdir -p build/sm83 build/roms
+
+# SingleStepTests
+curl -fL https://codeload.github.com/SingleStepTests/sm83/tar.gz/f9c30210245dd691661db39f5ace022c465ecc2f \
+    | tar -xz -C build/sm83 --strip-components=1
+make sst SST_DIR=build/sm83/v1
+
+# Blargg's cpu_instrs
+curl -fL -o build/roms.zip https://github.com/c-sp/game-boy-test-roms/releases/download/v7.0/game-boy-test-roms-v7.0.zip
+unzip -q build/roms.zip 'blargg/cpu_instrs/*' -d build/roms
+make roms ROM_DIR=build/roms/blargg/cpu_instrs/individual
+```
+
+## Known limitations
+
+- **`HALT` with an interrupt already pending:** the `HALT` bug of the real CPU is not modelled.
+- **`STOP`:** the CPU stops but cannot wake up, since there is no joypad yet.
+
+## Who did what
+
+I designed the architecture and wrote the RTL. I used Claude (AI) for verification, scripting and review.
+
+## Next steps
+
+- [ ] Graphics (PPU)
+- [ ] Joypad, and waking from `STOP`
+- [ ] Cartridge and memory map
+
+## References
+
+- [Pan Docs](https://gbdev.io/pandocs/)
+- [Game Boy: Complete Technical Reference](https://gekkio.fi/files/gb-docs/gbctr.pdf), by Gekkio
+- [SingleStepTests/sm83](https://github.com/SingleStepTests/sm83)
+- [game-boy-test-roms](https://github.com/c-sp/game-boy-test-roms), which includes Blargg's ROMs
